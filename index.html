@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Rubik's Cube Inspection Scrambler</title>
+  <title>3D Rubik's Cube Simulator</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -22,7 +22,7 @@
       align-items: center; gap: 10px; background: #0f172a; padding: 10px 14px;
       border-radius: 10px; border: 1px solid #334155; font-size: 0.92rem;
     }
-    .hud-stats { display: flex; gap: 18px; font-weight: 600; align-items: center; }
+    .hud-stats { display: flex; gap: 18px; font-weight: 600; align-items: center; flex-wrap: wrap; }
     .hud-stats span { color: #38bdf8; font-variant-numeric: tabular-nums; }
     .stage {
       width: 100%; height: 300px; display: flex; align-items: center; justify-content: center;
@@ -59,13 +59,14 @@
     .c-O { background: #f97316; } .c-B { background: #3b82f6; }
     .c-X { background: #090d16; box-shadow: none; }
 
-    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .rows { width: 100%; display: flex; flex-direction: column; gap: 7px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
     button {
       background: #334155; color: #f8fafc; border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 8px; padding: 8px 14px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      border-radius: 8px; padding: 8px 13px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
     }
     button:hover:not(:disabled) { background: #475569; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-blue { background: #0284c7; } .btn-blue:hover:not(:disabled) { background: #0369a1; }
     .btn-green { background: #16a34a; } .btn-green:hover:not(:disabled) { background: #15803d; }
     .btn-amber { background: #d97706; } .btn-amber:hover:not(:disabled) { background: #b45309; }
@@ -98,13 +99,15 @@
   </style>
 </head>
 <body>
-  <h1>3D Rubik's Cube Inspection Scrambler</h1>
-  <p class="sub">Drag or use Arrow keys to inspect. Layer moves are disabled—scramble is 30 moves (hidden).</p>
+  <h1>3D Rubik's Cube Simulator</h1>
+  <p class="sub">Inspect &amp; scramble first • Press Start Timer to unlock layer moves (U R F D L B / +Shift for ') • S submits only when solved</p>
 
   <main class="app">
     <div class="hud">
       <div class="hud-stats">
         <div>Scramble: <span>30 moves (hidden)</span></div>
+        <div>Moves: <span id="moveState">Locked (Start Timer)</span></div>
+        <div>Status: <span id="solvedBadge">Not Solved</span></div>
         <div>Timer: <span id="timerText">00:00.00</span></div>
       </div>
       <div class="row">
@@ -117,18 +120,23 @@
       <div class="cube" id="cube"><div class="pivot" id="pivot"></div></div>
     </div>
 
-    <div class="row">
-      <button class="btn-blue" id="scrambleBtn" onclick="scramble30()">Scramble (30 Moves)</button>
-      <button class="btn-green" id="startTimerBtn" onclick="startTimer()">Start Timer</button>
-      <button class="btn-purple" id="completeBtn" onclick="cubeCompleted()">Cube Completed</button>
-      <button class="btn-amber" id="stopTimerBtn" onclick="stopTimer()">Stop Timer</button>
-      <button id="resetTimerBtn" onclick="resetTimer()">Reset Timer</button>
-      <button class="btn-red" id="resetCubeBtn" onclick="resetCube()">Reset Cube</button>
+    <div class="rows">
+      <div class="row" id="cwRow"></div>
+      <div class="row" id="ccwRow"></div>
+      <div class="row" id="dblRow"></div>
+      <div class="row">
+        <button class="btn-blue" id="scrambleBtn" onclick="scramble30()">Scramble (30 Moves)</button>
+        <button class="btn-green" id="startTimerBtn" onclick="startTimer()">Start Timer</button>
+        <button class="btn-purple" id="completeBtn" onclick="claimSolvedEntry()" disabled>Submit Solved Time (S)</button>
+        <button class="btn-amber" id="stopTimerBtn" onclick="stopTimer()">Stop Timer</button>
+        <button id="resetTimerBtn" onclick="resetTimer()">Reset Timer</button>
+        <button class="btn-red" id="resetCubeBtn" onclick="resetCube()">Reset Cube</button>
+      </div>
     </div>
 
     <div class="box">
-      <div class="box-title" id="title">Inspection Ready</div>
-      <div id="msg">Scramble, drag to inspect, press Start Timer, and click Cube Completed (or press S) when finished.</div>
+      <div class="box-title" id="title">Inspection Mode</div>
+      <div id="msg">Drag or use Arrow keys to inspect. Click Scramble (30 Moves), then press Start Timer to move the cube.</div>
     </div>
 
     <div class="lb-wrap">
@@ -151,11 +159,11 @@
 
   <script>
     const FACES = ["U", "R", "F", "D", "L", "B"];
-    const STORAGE_KEY = "rubiks_top10_leaderboard_v1";
+    const STORAGE_KEY = "rubiks_top10_leaderboard_v3";
     const MAX_ENTRIES = 10;
     const STEP = 54;
 
-    let cubies = [], busy = false, showLabels = false;
+    let cubies = [], busy = false, showLabels = false, hasScrambled = false, entrySubmittedForSolve = false;
     let rx = -25, ry = 35, drag = false, lx = 0, ly = 0;
     let timerRunning = false, elapsedMs = 0, lastTick = null, rafId = null;
 
@@ -163,6 +171,9 @@
     const pivotEl = document.getElementById("pivot");
     const stageEl = document.getElementById("stage");
     const timerEl = document.getElementById("timerText");
+    const moveStateEl = document.getElementById("moveState");
+    const solvedBadgeEl = document.getElementById("solvedBadge");
+    const completeBtn = document.getElementById("completeBtn");
     const lbBody = document.getElementById("lbBody");
 
     function updateCam() { cubeEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; }
@@ -186,6 +197,20 @@
       return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
     }
 
+    function canTwistCube() {
+      return !busy && timerRunning && !isCubeSolved();
+    }
+
+    function refreshControlStates() {
+      const movesAllowed = canTwistCube();
+      document.querySelectorAll("#cwRow button, #ccwRow button, #dblRow button").forEach(btn => {
+        btn.disabled = !movesAllowed;
+      });
+      moveStateEl.textContent = movesAllowed ? "Unlocked" : "Locked (Start Timer)";
+      solvedBadgeEl.textContent = isCubeSolved() ? "Solved" : "Not Solved";
+      completeBtn.disabled = !canSubmitSolve();
+    }
+
     function tickTimer(now) {
       if (!timerRunning) return;
       if (lastTick !== null) elapsedMs += now - lastTick;
@@ -196,10 +221,15 @@
 
     function startTimer() {
       if (timerRunning || busy) return;
+      if (isCubeSolved()) {
+        setStatus("Cube Already Solved", "Click Scramble (30 Moves) first to start a new solve.");
+        return;
+      }
       timerRunning = true;
       lastTick = performance.now();
       rafId = requestAnimationFrame(tickTimer);
-      setStatus("Timer Running", "Press Cube Completed (or S) the moment you finish.");
+      refreshControlStates();
+      setStatus("Timer Running — Moves Unlocked", "You can now twist layers to solve all 6 faces.");
     }
 
     function stopTimerImmediate() {
@@ -213,19 +243,37 @@
         rafId = null;
       }
       timerEl.textContent = formatTime(elapsedMs);
+      refreshControlStates();
     }
 
     function stopTimer() {
       if (!timerRunning) return;
       stopTimerImmediate();
-      setStatus("Timer Stopped", `Stopped at ${formatTime(elapsedMs)}.`);
+      setStatus("Timer Paused", `Paused at ${formatTime(elapsedMs)}. Layer moves are locked until Start Timer is pressed.`);
     }
 
     function resetTimer() {
       stopTimerImmediate();
       elapsedMs = 0;
+      entrySubmittedForSolve = false;
       timerEl.textContent = formatTime(0);
-      setStatus("Timer Reset", "Timer reset to 00:00.00. Press Start Timer when ready.");
+      refreshControlStates();
+    }
+
+    function isCubeSolved() {
+      const checks = [
+        ["U", c => c.y === -1], ["D", c => c.y === 1],
+        ["R", c => c.x === 1],  ["L", c => c.x === -1],
+        ["F", c => c.z === 1],  ["B", c => c.z === -1]
+      ];
+      return checks.every(([f, fn]) => {
+        const colors = cubies.filter(fn).map(c => c.stickers[f]);
+        return colors.length === 9 && new Set(colors).size === 1;
+      });
+    }
+
+    function canSubmitSolve() {
+      return !busy && hasScrambled && isCubeSolved() && elapsedMs > 0 && !entrySubmittedForSolve;
     }
 
     function loadLeaderboard() {
@@ -279,18 +327,27 @@
       return ms < board[board.length - 1].ms;
     }
 
-    function cubeCompleted() {
-      stopTimerImmediate();
-      const finalMs = Math.round(elapsedMs);
-      const formatted = formatTime(finalMs);
-
-      if (finalMs <= 0) {
-        setStatus("Completed (00:00.00)", "Start the timer before completing a run to record a time.");
+    function claimSolvedEntry() {
+      if (!isCubeSolved()) {
+        setStatus("Not Solved Yet", "All 6 faces must be solved before you can press S or submit a time.");
+        return;
+      }
+      if (!hasScrambled || elapsedMs <= 0) {
+        setStatus("No Timed Scramble", "Scramble the cube and press Start Timer before solving.");
+        return;
+      }
+      if (entrySubmittedForSolve) {
+        setStatus("Already Submitted", "This solve time has already been recorded.");
         return;
       }
 
+      const finalMs = Math.round(elapsedMs);
+      const formatted = formatTime(finalMs);
+      entrySubmittedForSolve = true;
+      refreshControlStates();
+
       if (qualifiesForTop10(finalMs)) {
-        const input = window.prompt(`New Top 10 time: ${formatted}! Enter your display name:`);
+        const input = window.prompt(`Solved in ${formatted}! Top 10 time—enter your display name:`);
         const displayName = (input && input.trim()) ? input.trim().slice(0, 24) : "Player";
         const updated = [...loadLeaderboard(), { ms: finalMs, name: displayName }]
           .sort((a, b) => a.ms - b.ms)
@@ -298,9 +355,9 @@
         saveLeaderboard(updated);
         renderLeaderboard();
         const rank = updated.findIndex(e => e.ms === finalMs && e.name === displayName) + 1;
-        setStatus("Cube Completed — Top 10!", `Stopped at ${formatted}. Added "${displayName}" at Rank #${rank}.`);
+        setStatus("Leaderboard Updated!", `Saved ${formatted} for "${displayName}" at Rank #${rank}.`);
       } else {
-        setStatus("Cube Completed", `Stopped at ${formatted}. Not fast enough for the Top 10 board.`);
+        setStatus("Cube Solved", `Final time: ${formatted}. Not fast enough for the Top 10 leaderboard.`);
       }
     }
 
@@ -309,10 +366,12 @@
       document.getElementById("msg").textContent = m;
     }
 
-    function setControlsDisabled(disabled) {
-      ["scrambleBtn", "startTimerBtn", "completeBtn", "resetTimerBtn", "resetCubeBtn"].forEach(id => {
-        document.getElementById(id).disabled = disabled;
+    function setBusyLock(locked) {
+      busy = locked;
+      ["scrambleBtn", "startTimerBtn", "stopTimerBtn", "resetTimerBtn", "resetCubeBtn"].forEach(id => {
+        document.getElementById(id).disabled = locked;
       });
+      refreshControlStates();
     }
 
     function toggleLabels() {
@@ -393,7 +452,7 @@
       return specs[f];
     }
 
-    function animateMove(m, speed = 65) {
+    function animateMove(m, speed = 150) {
       return new Promise((resolve) => {
         if (m.endsWith("2")) {
           const single = m[0];
@@ -437,11 +496,35 @@
       });
     }
 
+    async function doMove(m) {
+      if (!canTwistCube()) return;
+      setBusyLock(true);
+      await animateMove(m, 140);
+      setBusyLock(false);
+
+      if (isCubeSolved()) {
+        stopTimerImmediate();
+        refreshControlStates();
+        if (hasScrambled && elapsedMs > 0 && !entrySubmittedForSolve) {
+          setStatus(
+            "Cube Completed!",
+            `Timer stopped immediately at ${formatTime(elapsedMs)}. Press S or click Submit Solved Time (S) to enter the leaderboard.`
+          );
+        } else {
+          setStatus("Cube Solved", "All 6 faces are solved.");
+        }
+      } else {
+        refreshControlStates();
+        setStatus(`Twisted ${m}`, "Keep solving until all 6 faces match.");
+      }
+    }
+
     async function scramble30() {
       if (busy) return;
-      busy = true;
-      setControlsDisabled(true);
+      hasScrambled = false;
+      entrySubmittedForSolve = false;
       resetTimer();
+      setBusyLock(true);
       setStatus("Scrambling...", "Applying a 30-move scramble (moves are hidden)...");
 
       const pool = FACES.flatMap(f => [f, f + "'", f + "2"]);
@@ -450,34 +533,55 @@
         const choices = pool.filter(m => m[0] !== lastFace);
         const move = choices[Math.floor(Math.random() * choices.length)];
         lastFace = move[0];
-        await animateMove(move, 65);
+        await animateMove(move, 55);
       }
 
-      busy = false;
-      setControlsDisabled(false);
-      setStatus("Scrambled (30 Moves Hidden)", "Inspect the cube, click Start Timer when ready, and click Cube Completed when done.");
+      hasScrambled = true;
+      setBusyLock(false);
+      refreshControlStates();
+      setStatus("Scrambled (30 Moves Hidden)", "Inspect the cube freely. Layer moves unlock as soon as you press Start Timer.");
     }
 
     function resetCube() {
       if (busy) return;
+      hasScrambled = false;
+      entrySubmittedForSolve = false;
       resetTimer();
       buildCubies();
       updateCam();
-      setStatus("Cube Reset", "Restored to solved state. Click Scramble (30 Moves) to generate a new hidden scramble.");
+      refreshControlStates();
+      setStatus("Cube Reset", "Restored to solved state. Click Scramble (30 Moves) to start a new round.");
     }
 
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      const upper = e.key.toUpperCase();
       if (e.key === "ArrowLeft")  { e.preventDefault(); ry -= 12; updateCam(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); ry += 12; updateCam(); }
       else if (e.key === "ArrowUp")    { e.preventDefault(); rx = Math.min(85, rx + 12); updateCam(); }
       else if (e.key === "ArrowDown")  { e.preventDefault(); rx = Math.max(-85, rx - 12); updateCam(); }
-      else if (e.key.toLowerCase() === "s" && !busy) { e.preventDefault(); cubeCompleted(); }
+      else if (FACES.includes(upper) && canTwistCube()) {
+        e.preventDefault();
+        doMove(e.shiftKey ? upper + "'" : upper);
+      } else if (upper === "S") {
+        e.preventDefault();
+        claimSolvedEntry();
+      }
+    });
+
+    FACES.forEach(f => {
+      const b1 = document.createElement("button"); b1.textContent = f; b1.onclick = () => doMove(f);
+      document.getElementById("cwRow").appendChild(b1);
+      const b2 = document.createElement("button"); b2.textContent = f + "'"; b2.onclick = () => doMove(f + "'");
+      document.getElementById("ccwRow").appendChild(b2);
+      const b3 = document.createElement("button"); b3.textContent = f + "2"; b3.onclick = () => doMove(f + "2");
+      document.getElementById("dblRow").appendChild(b3);
     });
 
     buildCubies();
     updateCam();
     renderLeaderboard();
+    refreshControlStates();
   </script>
 </body>
 </html>
