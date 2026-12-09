@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Rubik's Cube Simulator</title>
+  <title>3D Rubik's Cube Inspection Scrambler</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -20,15 +20,15 @@
     .hud {
       width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between;
       align-items: center; gap: 10px; background: #0f172a; padding: 10px 14px;
-      border-radius: 10px; border: 1px solid #334155; font-size: 0.9rem;
+      border-radius: 10px; border: 1px solid #334155; font-size: 0.92rem;
     }
-    .hud-stats { display: flex; gap: 18px; font-weight: 600; }
-    .hud-stats span { color: #38bdf8; }
+    .hud-stats { display: flex; gap: 18px; font-weight: 600; align-items: center; }
+    .hud-stats span { color: #38bdf8; font-variant-numeric: tabular-nums; }
     .stage {
       width: 100%; height: 300px; display: flex; align-items: center; justify-content: center;
       perspective: 900px; cursor: grab; user-select: none; touch-action: none;
       background: radial-gradient(circle, rgba(56,189,248,0.14), transparent 70%);
-      border-radius: 12px; border: 1px solid rgba(148,163,184,0.18); position: relative;
+      border-radius: 12px; border: 1px solid rgba(148,163,184,0.18);
     }
     .stage:active { cursor: grabbing; }
     .cube {
@@ -45,12 +45,7 @@
       border-radius: 7px; border: 2px solid #020617;
       box-shadow: inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -3px 5px rgba(0,0,0,0.35);
       backface-visibility: hidden; display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 0.85rem; color: rgba(2,6,23,0.75);
-      transition: outline 0.15s ease, filter 0.15s ease;
-    }
-    .sticker.highlight {
-      outline: 3px solid #38bdf8;
-      filter: brightness(1.18);
+      font-weight: 800; font-size: 0.85rem; color: rgba(2,6,13,0.75);
     }
     .s-F { transform: translateZ(26px); }
     .s-B { transform: rotateY(180deg) translateZ(26px); }
@@ -64,39 +59,53 @@
     .c-O { background: #f97316; } .c-B { background: #3b82f6; }
     .c-X { background: #090d16; box-shadow: none; }
 
-    .rows { width: 100%; display: flex; flex-direction: column; gap: 7px; align-items: center; }
-    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
     button {
       background: #334155; color: #f8fafc; border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 8px; padding: 7px 11px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      border-radius: 8px; padding: 8px 14px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
     }
-    button:hover { background: #475569; }
-    .btn-blue { background: #0284c7; } .btn-blue:hover { background: #0369a1; }
-    .btn-amber { background: #d97706; } .btn-amber:hover { background: #b45309; }
-    .btn-green { background: #16a34a; } .btn-green:hover { background: #15803d; }
-    .btn-red { background: #dc2626; } .btn-red:hover { background: #b91c1c; }
+    button:hover:not(:disabled) { background: #475569; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-blue { background: #0284c7; } .btn-blue:hover:not(:disabled) { background: #0369a1; }
+    .btn-green { background: #16a34a; } .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-amber { background: #d97706; } .btn-amber:hover:not(:disabled) { background: #b45309; }
+    .btn-purple { background: #7c3aed; } .btn-purple:hover:not(:disabled) { background: #6d28d9; }
+    .btn-red { background: #dc2626; } .btn-red:hover:not(:disabled) { background: #b91c1c; }
 
     .box {
       width: 100%; background: #0f172a; border: 1px solid #334155;
       border-radius: 10px; padding: 13px 15px; font-size: 0.88rem; line-height: 1.45;
     }
     .box-title { font-weight: 700; color: #38bdf8; margin-bottom: 3px; }
-    .explain {
-      margin-top: 7px; padding-top: 7px; border-top: 1px solid #1e293b;
-      color: #cbd5e1; font-size: 0.84rem;
+
+    .lb-wrap {
+      width: 100%; background: #0f172a; border: 1px solid #334155;
+      border-radius: 10px; padding: 14px 16px;
     }
-    .hist { margin-top: 7px; font-size: 0.79rem; color: #94a3b8; word-break: break-word; }
+    .lb-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+    }
+    .lb-title { font-weight: 700; color: #38bdf8; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b;
+      font-variant-numeric: tabular-nums;
+    }
+    th { color: #94a3b8; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    .empty { color: #94a3b8; text-align: center; padding: 12px; }
   </style>
 </head>
 <body>
-  <h1>3D Rubik's Cube Simulator</h1>
-  <p class="sub">Drag to rotate view • Keys: U R F D L B (+Shift for ') • Arrow keys rotate camera • Z to undo</p>
+  <h1>3D Rubik's Cube Inspection Scrambler</h1>
+  <p class="sub">Drag or use Arrow keys to inspect. Layer moves are disabled—scramble is 30 moves (hidden).</p>
 
   <main class="app">
     <div class="hud">
       <div class="hud-stats">
-        <div>Moves: <span id="moveCount">0</span></div>
-        <div>Time: <span id="timerText">00:00</span></div>
+        <div>Scramble: <span>30 moves (hidden)</span></div>
+        <div>Timer: <span id="timerText">00:00.00</span></div>
       </div>
       <div class="row">
         <button onclick="toggleLabels()" id="labelBtn">Labels: Off</button>
@@ -108,44 +117,53 @@
       <div class="cube" id="cube"><div class="pivot" id="pivot"></div></div>
     </div>
 
-    <div class="rows">
-      <div class="row" id="cwRow"></div>
-      <div class="row" id="ccwRow"></div>
-      <div class="row" id="dblRow"></div>
-      <div class="row">
-        <button class="btn-blue" onclick="scramble()">Scramble</button>
-        <button class="btn-amber" onclick="hint()">Get Hint</button>
-        <button class="btn-green" onclick="stepSolve()">Step Solve</button>
-        <button onclick="autoSolve()">Auto-Solve</button>
-        <button class="btn-red" onclick="stopAnim()">Stop</button>
-        <button onclick="resetAll()">Reset Cube</button>
-      </div>
+    <div class="row">
+      <button class="btn-blue" id="scrambleBtn" onclick="scramble30()">Scramble (30 Moves)</button>
+      <button class="btn-green" id="startTimerBtn" onclick="startTimer()">Start Timer</button>
+      <button class="btn-purple" id="completeBtn" onclick="cubeCompleted()">Cube Completed</button>
+      <button class="btn-amber" id="stopTimerBtn" onclick="stopTimer()">Stop Timer</button>
+      <button id="resetTimerBtn" onclick="resetTimer()">Reset Timer</button>
+      <button class="btn-red" id="resetCubeBtn" onclick="resetCube()">Reset Cube</button>
     </div>
 
     <div class="box">
-      <div class="box-title" id="title">Ready</div>
-      <div id="msg">Click Scramble to start the timer, or twist any layer using buttons or your keyboard!</div>
-      <div class="explain" id="explain">Tip: Highlighted stickers show which layer a hint wants you to turn next.</div>
-      <div class="hist" id="hist">History: (none)</div>
+      <div class="box-title" id="title">Inspection Ready</div>
+      <div id="msg">Scramble, drag to inspect, press Start Timer, and click Cube Completed (or press S) when finished.</div>
+    </div>
+
+    <div class="lb-wrap">
+      <div class="lb-header">
+        <div class="lb-title">Top 10 Leaderboard</div>
+        <button onclick="clearLeaderboard()">Clear Board</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 70px;">Rank</th>
+            <th style="width: 120px;">Time</th>
+            <th>Display Name</th>
+          </tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
     </div>
   </main>
 
   <script>
     const FACES = ["U", "R", "F", "D", "L", "B"];
-    const MOVE_INFO = {
-      U: "Up (Top White) layer", D: "Down (Bottom Yellow) layer",
-      R: "Right (Red) layer", L: "Left (Orange) layer",
-      F: "Front (Green) layer", B: "Back (Blue) layer"
-    };
+    const STORAGE_KEY = "rubiks_top10_leaderboard_v1";
+    const MAX_ENTRIES = 10;
     const STEP = 54;
-    let cubies = [], history = [], busy = false, abortFlag = false;
-    let moveCounter = 0, showLabels = false;
+
+    let cubies = [], busy = false, showLabels = false;
     let rx = -25, ry = 35, drag = false, lx = 0, ly = 0;
-    let startTime = null, clockInterval = null;
+    let timerRunning = false, elapsedMs = 0, lastTick = null, rafId = null;
 
     const cubeEl = document.getElementById("cube");
     const pivotEl = document.getElementById("pivot");
     const stageEl = document.getElementById("stage");
+    const timerEl = document.getElementById("timerText");
+    const lbBody = document.getElementById("lbBody");
 
     function updateCam() { cubeEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; }
     function resetView() { rx = -25; ry = 35; updateCam(); }
@@ -159,36 +177,141 @@
     };
     stageEl.onpointerup = stageEl.onpointercancel = () => { drag = false; };
 
-    function startClock() {
-      if (clockInterval) return;
-      startTime = Date.now();
-      clockInterval = setInterval(() => {
-        const sec = Math.floor((Date.now() - startTime) / 1000);
-        const m = String(Math.floor(sec / 60)).padStart(2, "0");
-        const s = String(sec % 60).padStart(2, "0");
-        document.getElementById("timerText").textContent = `${m}:${s}`;
-      }, 250);
+    function formatTime(ms) {
+      const safe = Math.max(0, Math.round(ms));
+      const hundredths = Math.floor(safe / 10) % 100;
+      const totalSec = Math.floor(safe / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
     }
 
-    function stopClock() {
-      clearInterval(clockInterval);
-      clockInterval = null;
+    function tickTimer(now) {
+      if (!timerRunning) return;
+      if (lastTick !== null) elapsedMs += now - lastTick;
+      lastTick = now;
+      timerEl.textContent = formatTime(elapsedMs);
+      rafId = requestAnimationFrame(tickTimer);
     }
 
-    function inv(m) { return m.endsWith("'") ? m[0] : m.endsWith("2") ? m : m + "'"; }
-
-    function clearHighlights() {
-      document.querySelectorAll(".sticker.highlight").forEach(el => el.classList.remove("highlight"));
+    function startTimer() {
+      if (timerRunning || busy) return;
+      timerRunning = true;
+      lastTick = performance.now();
+      rafId = requestAnimationFrame(tickTimer);
+      setStatus("Timer Running", "Press Cube Completed (or S) the moment you finish.");
     }
 
-    function highlightSlice(faceLetter) {
-      clearHighlights();
-      const spec = getMoveSpec(faceLetter);
-      if (!spec) return;
-      cubies.filter(spec.match).forEach(c => {
-        c.el.querySelectorAll(".sticker").forEach(s => {
-          if (!s.classList.contains("c-X")) s.classList.add("highlight");
-        });
+    function stopTimerImmediate() {
+      if (timerRunning && lastTick !== null) {
+        elapsedMs += performance.now() - lastTick;
+      }
+      timerRunning = false;
+      lastTick = null;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      timerEl.textContent = formatTime(elapsedMs);
+    }
+
+    function stopTimer() {
+      if (!timerRunning) return;
+      stopTimerImmediate();
+      setStatus("Timer Stopped", `Stopped at ${formatTime(elapsedMs)}.`);
+    }
+
+    function resetTimer() {
+      stopTimerImmediate();
+      elapsedMs = 0;
+      timerEl.textContent = formatTime(0);
+      setStatus("Timer Reset", "Timer reset to 00:00.00. Press Start Timer when ready.");
+    }
+
+    function loadLeaderboard() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .filter(item => item && typeof item.ms === "number" && typeof item.name === "string")
+          .sort((a, b) => a.ms - b.ms)
+          .slice(0, MAX_ENTRIES);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLeaderboard(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, MAX_ENTRIES)));
+    }
+
+    function renderLeaderboard() {
+      const board = loadLeaderboard();
+      lbBody.innerHTML = "";
+      if (!board.length) {
+        lbBody.innerHTML = `<tr><td colspan="3" class="empty">No completed times yet.</td></tr>`;
+        return;
+      }
+      board.forEach((entry, idx) => {
+        const tr = document.createElement("tr");
+        const rankTd = document.createElement("td");
+        rankTd.textContent = `#${idx + 1}`;
+        const timeTd = document.createElement("td");
+        timeTd.textContent = formatTime(entry.ms);
+        const nameTd = document.createElement("td");
+        nameTd.textContent = entry.name;
+        tr.append(rankTd, timeTd, nameTd);
+        lbBody.appendChild(tr);
+      });
+    }
+
+    function clearLeaderboard() {
+      localStorage.removeItem(STORAGE_KEY);
+      renderLeaderboard();
+      setStatus("Leaderboard Cleared", "Top 10 leaderboard has been reset.");
+    }
+
+    function qualifiesForTop10(ms) {
+      if (ms <= 0) return false;
+      const board = loadLeaderboard();
+      if (board.length < MAX_ENTRIES) return true;
+      return ms < board[board.length - 1].ms;
+    }
+
+    function cubeCompleted() {
+      stopTimerImmediate();
+      const finalMs = Math.round(elapsedMs);
+      const formatted = formatTime(finalMs);
+
+      if (finalMs <= 0) {
+        setStatus("Completed (00:00.00)", "Start the timer before completing a run to record a time.");
+        return;
+      }
+
+      if (qualifiesForTop10(finalMs)) {
+        const input = window.prompt(`New Top 10 time: ${formatted}! Enter your display name:`);
+        const displayName = (input && input.trim()) ? input.trim().slice(0, 24) : "Player";
+        const updated = [...loadLeaderboard(), { ms: finalMs, name: displayName }]
+          .sort((a, b) => a.ms - b.ms)
+          .slice(0, MAX_ENTRIES);
+        saveLeaderboard(updated);
+        renderLeaderboard();
+        const rank = updated.findIndex(e => e.ms === finalMs && e.name === displayName) + 1;
+        setStatus("Cube Completed — Top 10!", `Stopped at ${formatted}. Added "${displayName}" at Rank #${rank}.`);
+      } else {
+        setStatus("Cube Completed", `Stopped at ${formatted}. Not fast enough for the Top 10 board.`);
+      }
+    }
+
+    function setStatus(t, m) {
+      document.getElementById("title").textContent = t;
+      document.getElementById("msg").textContent = m;
+    }
+
+    function setControlsDisabled(disabled) {
+      ["scrambleBtn", "startTimerBtn", "completeBtn", "resetTimerBtn", "resetCubeBtn"].forEach(id => {
+        document.getElementById(id).disabled = disabled;
       });
     }
 
@@ -206,19 +329,6 @@
           el.textContent = (showLabels && col !== "X") ? col : "";
         });
       });
-    }
-
-    function setInfo(t, m, exp = "") {
-      document.getElementById("title").textContent = t;
-      document.getElementById("msg").textContent = m;
-      const exEl = document.getElementById("explain");
-      exEl.style.display = exp ? "block" : "none";
-      exEl.textContent = exp;
-    }
-
-    function updateHist() {
-      document.getElementById("hist").textContent = "History: " + (history.length ? history.join(" ") : "(none)");
-      document.getElementById("moveCount").textContent = moveCounter;
     }
 
     function buildCubies() {
@@ -283,20 +393,13 @@
       return specs[f];
     }
 
-    function animateMove(m, rec = true, speed = 200, countUserMove = false) {
+    function animateMove(m, speed = 65) {
       return new Promise((resolve) => {
-        clearHighlights();
         if (m.endsWith("2")) {
           const single = m[0];
-          animateMove(single, false, speed * 0.7, false).then(() => {
-            animateMove(single, false, speed * 0.7, false).then(() => {
-              if (rec) recordMove(m, countUserMove);
-              resolve();
-            });
-          });
+          animateMove(single, speed * 0.7).then(() => animateMove(single, speed * 0.7).then(resolve));
           return;
         }
-
         const { axis, match, angle } = getMoveSpec(m);
         const slice = cubies.filter(match);
         pivotEl.style.transition = "none";
@@ -329,176 +432,52 @@
 
           pivotEl.style.transition = "none";
           pivotEl.style.transform = "none";
-          if (rec) recordMove(m, countUserMove);
           resolve();
-        }, speed + 15);
+        }, speed + 12);
       });
     }
 
-    function recordMove(m, countUserMove) {
-      if (countUserMove) moveCounter++;
-      if (history.length && inv(history[history.length - 1]) === m) history.pop();
-      else history.push(m);
-      updateHist();
-      if (isSolved() && history.length) {
-        const finalTime = document.getElementById("timerText").textContent;
-        stopClock();
-        history = [];
-        updateHist();
-        setInfo("Solved!", `Completed in ${moveCounter} moves (${finalTime})!`, "All 6 faces match. Click Scramble to play another round.");
-      }
-    }
-
-    function isSolved() {
-      const checks = [
-        ["U", c => c.y === -1], ["D", c => c.y === 1],
-        ["R", c => c.x === 1],  ["L", c => c.x === -1],
-        ["F", c => c.z === 1],  ["B", c => c.z === -1]
-      ];
-      return checks.every(([f, fn]) => new Set(cubies.filter(fn).map(c => c.stickers[f])).size === 1);
-    }
-
-    function stopAnim() {
-      if (busy) {
-        abortFlag = true;
-        setInfo("Stopping...", "Finishing the current twist and pausing.", "");
-      }
-    }
-
-    async function doMove(m) {
+    async function scramble30() {
       if (busy) return;
       busy = true;
-      if (!clockInterval && !isSolved()) startClock();
-      await animateMove(m, true, 200, true);
-      if (!isSolved()) {
-        if (!clockInterval) startClock();
-        setInfo(`Twisted ${m}`, describeMove(m), "Use Get Hint if you want to highlight the next recommended layer.");
-      }
-      busy = false;
-    }
+      setControlsDisabled(true);
+      resetTimer();
+      setStatus("Scrambling...", "Applying a 30-move scramble (moves are hidden)...");
 
-    async function scramble() {
-      if (busy) return;
-      busy = true;
-      abortFlag = false;
-      stopClock();
-      moveCounter = 0;
-      document.getElementById("timerText").textContent = "00:00";
       const pool = FACES.flatMap(f => [f, f + "'", f + "2"]);
-      let last = "", seq = [];
-      setInfo("Scrambling...", "Mixing up 14 moves (click Stop anytime to pause)...", "");
-      for (let i = 0; i < 14; i++) {
-        if (abortFlag) break;
-        const opts = pool.filter(x => x[0] !== last);
-        const pick = opts[Math.floor(Math.random() * opts.length)];
-        await animateMove(pick, true, 105, false);
-        seq.push(pick); last = pick[0];
+      let lastFace = "";
+      for (let i = 0; i < 30; i++) {
+        const choices = pool.filter(m => m[0] !== lastFace);
+        const move = choices[Math.floor(Math.random() * choices.length)];
+        lastFace = move[0];
+        await animateMove(move, 65);
       }
-      startClock();
-      setInfo("Scrambled!", `Applied: ${seq.join(" ")}`, "Timer started! Twist layers back or press Z to undo your last move.");
+
       busy = false;
+      setControlsDisabled(false);
+      setStatus("Scrambled (30 Moves Hidden)", "Inspect the cube, click Start Timer when ready, and click Cube Completed when done.");
     }
 
-    function describeMove(m) {
-      const faceName = MOVE_INFO[m[0]];
-      if (m.endsWith("2")) return `Turn the ${faceName} 180° (half turn).`;
-      const dir = m.endsWith("'") ? "counter-clockwise (90° left)" : "clockwise (90° right)";
-      return `Turn the ${faceName} ${dir}.`;
-    }
-
-    function hint() {
-      if (isSolved()) {
-        clearHighlights();
-        return setInfo("Hint: Solved", "Every piece is already in place!", "Click Scramble to start a new puzzle.");
-      }
-      const whiteEdges = cubies.filter(c => c.y === -1 && (Math.abs(c.x) + Math.abs(c.z) === 1) && c.stickers.U === "W").length;
-      const whiteCorners = cubies.filter(c => c.y === -1 && Math.abs(c.x) === 1 && Math.abs(c.z) === 1 && c.stickers.U === "W").length;
-
-      let stageGoal = whiteEdges < 4
-        ? `Stage 1 — White Cross (${whiteEdges}/4 white edges on top): Align white edges with the top center and matching side centers.`
-        : whiteCorners < 4
-        ? `Stage 2 — White Corners (${whiteCorners}/4 white corners on top): Finish placing the 4 corner pieces on the top layer.`
-        : "Stage 3 — Middle & Bottom Layers: Top White face is complete! Focus on middle-layer edges and the bottom Yellow layer.";
-
-      if (history.length) {
-        const nextUndo = inv(history[history.length - 1]);
-        highlightSlice(nextUndo[0]);
-        setInfo(
-          `Hint: Try move ${nextUndo}`,
-          `${describeMove(nextUndo)} The highlighted layer shows the exact 9 pieces that will move.`,
-          `Current Progress: ${stageGoal} (${history.length} move${history.length > 1 ? "s" : ""} from solved).`
-        );
-      } else {
-        setInfo("Hint", stageGoal, "Twist any face to begin.");
-      }
-    }
-
-    async function stepSolve() {
+    function resetCube() {
       if (busy) return;
-      if (isSolved() || !history.length) return setInfo("Step Solve", "Already solved!", "");
-      busy = true;
-      const next = inv(history[history.length - 1]);
-      await animateMove(next, true, 220, true);
-      const left = history.length;
-      setInfo(
-        `Step Solve: Applied ${next}`,
-        `${describeMove(next)} ${left ? `${left} move${left > 1 ? "s" : ""} left.` : "Solved!"}`,
-        left ? "Click Step Solve again for the next move, or Auto-Solve to finish." : ""
-      );
-      busy = false;
-    }
-
-    async function autoSolve() {
-      if (busy) return;
-      if (isSolved() || !history.length) return setInfo("Auto-Solve", "Already solved!", "");
-      busy = true;
-      abortFlag = false;
-      setInfo("Auto-Solving...", "Unwinding moves (click Stop to pause)...", "Each step reverses the previous twist in opposite order.");
-      while (history.length && !isSolved() && !abortFlag) {
-        const next = inv(history[history.length - 1]);
-        await animateMove(next, true, 165, true);
-      }
-      if (abortFlag) setInfo("Paused", "Auto-Solve stopped.", "Click Auto-Solve or Step Solve to continue.");
-      busy = false;
-    }
-
-    function resetAll() {
-      if (busy) return;
-      stopClock();
-      history = [];
-      moveCounter = 0;
-      document.getElementById("timerText").textContent = "00:00";
+      resetTimer();
       buildCubies();
-      updateHist();
       updateCam();
-      setInfo("Reset", "Cube restored to solved state.", "Drag the 3D cube to inspect all sides or click Scramble.");
+      setStatus("Cube Reset", "Restored to solved state. Click Scramble (30 Moves) to generate a new hidden scramble.");
     }
 
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      const key = e.key.toUpperCase();
-      if (FACES.includes(key)) {
-        e.preventDefault();
-        doMove(e.shiftKey ? key + "'" : key);
-      } else if (key === "Z" && history.length) {
-        e.preventDefault();
-        stepSolve();
-      } else if (e.key === "ArrowLeft")  { ry -= 12; updateCam(); }
-      else if (e.key === "ArrowRight") { ry += 12; updateCam(); }
-      else if (e.key === "ArrowUp")    { rx = Math.min(85, rx + 12); updateCam(); }
-      else if (e.key === "ArrowDown")  { rx = Math.max(-85, rx - 12); updateCam(); }
+      if (e.key === "ArrowLeft")  { e.preventDefault(); ry -= 12; updateCam(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); ry += 12; updateCam(); }
+      else if (e.key === "ArrowUp")    { e.preventDefault(); rx = Math.min(85, rx + 12); updateCam(); }
+      else if (e.key === "ArrowDown")  { e.preventDefault(); rx = Math.max(-85, rx - 12); updateCam(); }
+      else if (e.key.toLowerCase() === "s" && !busy) { e.preventDefault(); cubeCompleted(); }
     });
 
-    FACES.forEach(f => {
-      const b1 = document.createElement("button"); b1.textContent = f; b1.onclick = () => doMove(f);
-      document.getElementById("cwRow").appendChild(b1);
-      const b2 = document.createElement("button"); b2.textContent = f + "'"; b2.onclick = () => doMove(f + "'");
-      document.getElementById("ccwRow").appendChild(b2);
-      const b3 = document.createElement("button"); b3.textContent = f + "2"; b3.onclick = () => doMove(f + "2");
-      document.getElementById("dblRow").appendChild(b3);
-    });
-
-    resetAll();
+    buildCubies();
+    updateCam();
+    renderLeaderboard();
   </script>
 </body>
 </html>
