@@ -5,496 +5,223 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Rubik's Cube Simulator</title>
   <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --btn: #334155;
-      --btn-hover: #475569;
-    }
-
-    * {
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 24px 16px;
+      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
+      display: flex; flex-direction: column; align-items: center; padding: 20px 16px;
     }
-
-    h1 {
-      margin: 0 0 6px;
-      font-size: 1.75rem;
-    }
-
-    .subtitle {
-      margin: 0 0 18px;
-      color: var(--muted);
-      font-size: 0.95rem;
-      text-align: center;
-    }
-
+    h1 { margin: 0 0 4px; font-size: 1.65rem; }
+    .sub { margin: 0 0 16px; color: #94a3b8; font-size: 0.92rem; text-align: center; }
     .app {
-      width: 100%;
-      max-width: 760px;
-      background: var(--panel);
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 20px;
+      width: 100%; max-width: 720px; background: #1e293b; border-radius: 16px;
+      padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      display: flex; flex-direction: column; align-items: center; gap: 18px;
     }
-
     .stage {
-      width: 100%;
-      height: 300px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      perspective: 900px;
-      cursor: grab;
-      user-select: none;
-      touch-action: none;
-      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.1), transparent 70%);
-      border-radius: 12px;
-      border: 1px solid rgba(148, 163, 184, 0.15);
+      width: 100%; height: 290px; display: flex; align-items: center; justify-content: center;
+      perspective: 850px; cursor: grab; user-select: none; touch-action: none;
+      background: radial-gradient(circle, rgba(56,189,248,0.12), transparent 70%);
+      border-radius: 12px; border: 1px solid rgba(148,163,184,0.18);
     }
-
-    .stage:active {
-      cursor: grabbing;
+    .stage:active { cursor: grabbing; }
+    .cube {
+      --s: 162px; --h: 81px;
+      width: var(--s); height: var(--s); position: relative;
+      transform-style: preserve-3d; transform: rotateX(-25deg) rotateY(35deg);
     }
-
-    .cube-3d {
-      --size: 168px;
-      --half: 84px;
-      width: var(--size);
-      height: var(--size);
-      position: relative;
-      transform-style: preserve-3d;
-      transform: rotateX(-24deg) rotateY(32deg);
+    .face {
+      position: absolute; width: var(--s); height: var(--s);
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 4px; padding: 6px; background: #020617; border-radius: 10px;
     }
-
-    .face-3d {
-      position: absolute;
-      width: var(--size);
-      height: var(--size);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      gap: 4px;
-      padding: 6px;
-      background: #020617;
-      border: 2px solid #020617;
-      border-radius: 10px;
-      backface-visibility: visible;
-    }
-
-    .face-F { transform: translateZ(var(--half)); }
-    .face-B { transform: rotateY(180deg) translateZ(var(--half)); }
-    .face-R { transform: rotateY(90deg) translateZ(var(--half)); }
-    .face-L { transform: rotateY(-90deg) translateZ(var(--half)); }
-    .face-U { transform: rotateX(90deg) translateZ(var(--half)); }
-    .face-D { transform: rotateX(-90deg) translateZ(var(--half)); }
-
-    .sticker {
-      border-radius: 5px;
-      transition: background-color 0.15s ease;
-    }
-
-    .c-W { background: #ffffff; }
-    .c-R { background: #ef4444; }
-    .c-G { background: #22c55e; }
-    .c-Y { background: #eab308; }
-    .c-O { background: #f97316; }
-    .c-B { background: #3b82f6; }
-
-    .controls-section {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-    }
-
+    .f-F { transform: translateZ(var(--h)); }
+    .f-B { transform: rotateY(180deg) translateZ(var(--h)); }
+    .f-R { transform: rotateY(90deg) translateZ(var(--h)); }
+    .f-L { transform: rotateY(-90deg) translateZ(var(--h)); }
+    .f-U { transform: rotateX(90deg) translateZ(var(--h)); }
+    .f-D { transform: rotateX(-90deg) translateZ(var(--h)); }
+    .st { border-radius: 5px; }
+    .c-W { background: #ffffff; } .c-R { background: #ef4444; }
+    .c-G { background: #22c55e; } .c-Y { background: #eab308; }
+    .c-O { background: #f97316; } .c-B { background: #3b82f6; }
+    .rows { width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
     button {
-      background: var(--btn);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      padding: 8px 13px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s ease, transform 0.05s ease;
+      background: #334155; color: #f8fafc; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
     }
-
-    button:hover { background: var(--btn-hover); }
-    button:active { transform: scale(0.97); }
-    button.primary { background: #0284c7; }
-    button.primary:hover { background: #0369a1; }
-    button.success { background: #16a34a; }
-    button.success:hover { background: #15803d; }
-    button.warn { background: #d97706; }
-    button.warn:hover { background: #b45309; }
-
-    .status-box {
-      width: 100%;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 14px 16px;
-      font-size: 0.92rem;
-      line-height: 1.5;
-      min-height: 68px;
+    button:hover { background: #475569; }
+    .btn-blue { background: #0284c7; } .btn-blue:hover { background: #0369a1; }
+    .btn-amber { background: #d97706; } .btn-amber:hover { background: #b45309; }
+    .btn-green { background: #16a34a; } .btn-green:hover { background: #15803d; }
+    .box {
+      width: 100%; background: #0f172a; border: 1px solid #334155;
+      border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; line-height: 1.45;
     }
-
-    .status-title {
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 4px;
-    }
-
-    .history-line {
-      margin-top: 8px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      word-break: break-word;
-    }
+    .box-title { font-weight: 700; color: #38bdf8; margin-bottom: 3px; }
+    .hist { margin-top: 6px; font-size: 0.8rem; color: #94a3b8; word-break: break-word; }
   </style>
 </head>
 <body>
   <h1>3D Rubik's Cube Simulator</h1>
-  <p class="subtitle">Drag anywhere on the cube to rotate your view, and click move buttons to twist faces.</p>
+  <p class="sub">Drag the 3D cube to look around, and click buttons to twist faces.</p>
 
   <main class="app">
-    <div class="stage" id="stage" title="Drag to rotate view">
-      <div class="cube-3d" id="cube3d"></div>
-    </div>
+    <div class="stage" id="stage"><div class="cube" id="cube"></div></div>
 
-    <div class="controls-section">
-      <div class="btn-row" id="cwButtons"></div>
-      <div class="btn-row" id="ccwButtons"></div>
-      <div class="btn-row">
-        <button class="primary" onclick="handleScramble()">Scramble</button>
-        <button class="warn" onclick="handleHint()">Get Hint</button>
-        <button class="success" onclick="handleSolve()">Step Solve</button>
-        <button onclick="handleAutoSolve()">Auto-Solve</button>
+    <div class="rows">
+      <div class="row" id="cwRow"></div>
+      <div class="row" id="ccwRow"></div>
+      <div class="row">
+        <button class="btn-blue" onclick="scramble()">Scramble</button>
+        <button class="btn-amber" onclick="hint()">Get Hint</button>
+        <button class="btn-green" onclick="stepSolve()">Step Solve</button>
+        <button onclick="autoSolve()">Auto-Solve</button>
         <button onclick="resetView()">Reset View</button>
-        <button onclick="handleReset()">Reset Cube</button>
+        <button onclick="resetAll()">Reset Cube</button>
       </div>
     </div>
 
-    <div class="status-box">
-      <div class="status-title" id="statusTitle">Ready</div>
-      <div id="statusMessage">Drag the cube to inspect all sides, or twist faces to begin.</div>
-      <div class="history-line" id="historyLine">Moves: (none)</div>
+    <div class="box">
+      <div class="box-title" id="title">Ready</div>
+      <div id="msg">Drag the cube to inspect all 6 sides, or click Scramble to start!</div>
+      <div class="hist" id="hist">Moves: (none)</div>
     </div>
   </main>
 
   <script>
     const FACES = ["U", "R", "F", "D", "L", "B"];
-    const DEFAULT_COLORS = { U: "W", R: "R", F: "G", D: "Y", L: "O", B: "B" };
+    const COLORS = { U: "W", R: "R", F: "G", D: "Y", L: "O", B: "B" };
+    let state = {}, history = [], timer = null;
+    let rx = -25, ry = 35, drag = false, lx = 0, ly = 0;
 
-    let state = {};
-    let history = [];
-    let autoTimer = null;
-
-    // 3D camera rotation angles (degrees)
-    let rotX = -24;
-    let rotY = 32;
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-
-    function applyCameraTransform() {
-      document.getElementById("cube3d").style.transform =
-        `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+    function updateCam() {
+      document.getElementById("cube").style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
     }
 
-    function resetView() {
-      rotX = -24;
-      rotY = 32;
-      applyCameraTransform();
-      setStatus("View Reset", "Returned camera to default 3D angle.");
+    function resetView() { rx = -25; ry = 35; updateCam(); }
+
+    const stage = document.getElementById("stage");
+    stage.onpointerdown = (e) => { drag = true; lx = e.clientX; ly = e.clientY; stage.setPointerCapture(e.pointerId); };
+    stage.onpointermove = (e) => {
+      if (!drag) return;
+      ry += (e.clientX - lx) * 0.5;
+      rx = Math.max(-85, Math.min(85, rx - (e.clientY - ly) * 0.5));
+      lx = e.clientX; ly = e.clientY; updateCam();
+    };
+    stage.onpointerup = stage.onpointercancel = () => { drag = false; };
+
+    function inv(m) { return m.endsWith("'") ? m[0] : m.endsWith("2") ? m : m + "'"; }
+    function isSolved() { return FACES.every(f => new Set(state[f]).size === 1); }
+    function setInfo(t, m) {
+      document.getElementById("title").textContent = t;
+      document.getElementById("msg").textContent = m;
     }
 
-    function setupDrag() {
-      const stage = document.getElementById("stage");
+    function rotCW(a) { return [a[6],a[3],a[0], a[7],a[4],a[1], a[8],a[5],a[2]]; }
 
-      stage.addEventListener("pointerdown", (e) => {
-        dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        stage.setPointerCapture(e.pointerId);
-      });
-
-      stage.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        const dx = e.clientX - lastX;
-        const dy = e.clientY - lastY;
-        lastX = e.clientX;
-        lastY = e.clientY;
-
-        rotY += dx * 0.45;
-        rotX -= dy * 0.45;
-        rotX = Math.max(-85, Math.min(85, rotX));
-        applyCameraTransform();
-      });
-
-      const stopDrag = () => { dragging = false; };
-      stage.addEventListener("pointerup", stopDrag);
-      stage.addEventListener("pointercancel", stopDrag);
+    function turnCW(f) {
+      state[f] = rotCW(state[f]);
+      const cyc = (sets) => {
+        const vals = sets.map(([face, idx]) => idx.map(i => state[face][i]));
+        sets.forEach(([face, idx], s) => idx.forEach((pos, k) => state[face][pos] = vals[(s + 3) % 4][k]));
+      };
+      if (f === "U") cyc([["F",[0,1,2]], ["L",[0,1,2]], ["B",[0,1,2]], ["R",[0,1,2]]]);
+      if (f === "D") cyc([["F",[6,7,8]], ["R",[6,7,8]], ["B",[6,7,8]], ["L",[6,7,8]]]);
+      if (f === "R") cyc([["U",[2,5,8]], ["B",[6,3,0]], ["D",[2,5,8]], ["F",[2,5,8]]]);
+      if (f === "L") cyc([["U",[0,3,6]], ["F",[0,3,6]], ["D",[0,3,6]], ["B",[8,5,2]]]);
+      if (f === "F") cyc([["U",[6,7,8]], ["R",[0,3,6]], ["D",[2,1,0]], ["L",[8,5,2]]]);
+      if (f === "B") cyc([["U",[0,1,2]], ["L",[6,3,0]], ["D",[8,7,6]], ["R",[2,5,8]]]);
     }
 
-    function invertMove(move) {
-      const face = move[0];
-      if (move.endsWith("'")) return face;
-      if (move.endsWith("2")) return move;
-      return face + "'";
-    }
-
-    function resetState() {
-      if (autoTimer) {
-        clearInterval(autoTimer);
-        autoTimer = null;
-      }
-      state = {};
-      for (const f of FACES) {
-        state[f] = Array(9).fill(DEFAULT_COLORS[f]);
-      }
-      history = [];
-    }
-
-    function isSolved() {
-      return FACES.every((f) => new Set(state[f]).size === 1);
-    }
-
-    function rotateFaceCW(arr) {
-      return [
-        arr[6], arr[3], arr[0],
-        arr[7], arr[4], arr[1],
-        arr[8], arr[5], arr[2]
-      ];
-    }
-
-    function applyQuarterCW(face) {
-      state[face] = rotateFaceCW(state[face]);
-
-      if (face === "U") {
-        const f = state.F.slice(0, 3), r = state.R.slice(0, 3), b = state.B.slice(0, 3), l = state.L.slice(0, 3);
-        state.F.splice(0, 3, ...l);
-        state.R.splice(0, 3, ...f);
-        state.B.splice(0, 3, ...r);
-        state.L.splice(0, 3, ...b);
-      } else if (face === "D") {
-        const f = state.F.slice(6, 9), r = state.R.slice(6, 9), b = state.B.slice(6, 9), l = state.L.slice(6, 9);
-        state.F.splice(6, 3, ...b);
-        state.R.splice(6, 3, ...f);
-        state.B.splice(6, 3, ...r);
-        state.L.splice(6, 3, ...l);
-      } else if (face === "R") {
-        const uIdx = [2, 5, 8], fIdx = [2, 5, 8], dIdx = [2, 5, 8], bIdx = [6, 3, 0];
-        const uVals = uIdx.map(i => state.U[i]), fVals = fIdx.map(i => state.F[i]);
-        const dVals = dIdx.map(i => state.D[i]), bVals = bIdx.map(i => state.B[i]);
-        fIdx.forEach((idx, k) => state.F[idx] = uVals[k]);
-        dIdx.forEach((idx, k) => state.D[idx] = fVals[k]);
-        bIdx.forEach((idx, k) => state.B[idx] = dVals[k]);
-        uIdx.forEach((idx, k) => state.U[idx] = bVals[k]);
-      } else if (face === "L") {
-        const uIdx = [0, 3, 6], fIdx = [0, 3, 6], dIdx = [0, 3, 6], bIdx = [8, 5, 2];
-        const uVals = uIdx.map(i => state.U[i]), fVals = fIdx.map(i => state.F[i]);
-        const dVals = dIdx.map(i => state.D[i]), bVals = bIdx.map(i => state.B[i]);
-        bIdx.forEach((idx, k) => state.B[idx] = uVals[k]);
-        dIdx.forEach((idx, k) => state.D[idx] = bVals[k]);
-        fIdx.forEach((idx, k) => state.F[idx] = dVals[k]);
-        uIdx.forEach((idx, k) => state.U[idx] = fVals[k]);
-      } else if (face === "F") {
-        const uIdx = [6, 7, 8], rIdx = [0, 3, 6], dIdx = [2, 1, 0], lIdx = [8, 5, 2];
-        const uVals = uIdx.map(i => state.U[i]), rVals = rIdx.map(i => state.R[i]);
-        const dVals = dIdx.map(i => state.D[i]), lVals = lIdx.map(i => state.L[i]);
-        rIdx.forEach((idx, k) => state.R[idx] = uVals[k]);
-        dIdx.forEach((idx, k) => state.D[idx] = rVals[k]);
-        lIdx.forEach((idx, k) => state.L[idx] = dVals[k]);
-        uIdx.forEach((idx, k) => state.U[idx] = lVals[k]);
-      } else if (face === "B") {
-        const uIdx = [0, 1, 2], lIdx = [6, 3, 0], dIdx = [8, 7, 6], rIdx = [2, 5, 8];
-        const uVals = uIdx.map(i => state.U[i]), lVals = lIdx.map(i => state.L[i]);
-        const dVals = dIdx.map(i => state.D[i]), rVals = rIdx.map(i => state.R[i]);
-        lIdx.forEach((idx, k) => state.L[idx] = uVals[k]);
-        dIdx.forEach((idx, k) => state.D[idx] = lVals[k]);
-        rIdx.forEach((idx, k) => state.R[idx] = dVals[k]);
-        uIdx.forEach((idx, k) => state.U[idx] = rVals[k]);
-      }
-    }
-
-    function twist(move, record = true) {
-      const face = move[0];
-      const turns = move.endsWith("2") ? 2 : (move.endsWith("'") ? 3 : 1);
-      for (let i = 0; i < turns; i++) {
-        applyQuarterCW(face);
-      }
-      if (record) {
-        if (history.length > 0 && invertMove(history[history.length - 1]) === move) {
-          history.pop();
-        } else {
-          history.push(move);
-        }
+    function twist(m, rec = true) {
+      const n = m.endsWith("2") ? 2 : m.endsWith("'") ? 3 : 1;
+      for (let i = 0; i < n; i++) turnCW(m[0]);
+      if (rec) {
+        if (history.length && inv(history[history.length - 1]) === m) history.pop();
+        else history.push(m);
       }
       render();
-    }
-
-    function setStatus(title, msg) {
-      document.getElementById("statusTitle").textContent = title;
-      document.getElementById("statusMessage").textContent = msg;
     }
 
     function render() {
-      const cube = document.getElementById("cube3d");
-      cube.innerHTML = "";
-
-      for (const face of FACES) {
-        const faceEl = document.createElement("div");
-        faceEl.className = `face-3d face-${face}`;
-        for (const color of state[face]) {
-          const cell = document.createElement("div");
-          cell.className = `sticker c-${color}`;
-          faceEl.appendChild(cell);
-        }
-        cube.appendChild(faceEl);
-      }
-
-      document.getElementById("historyLine").textContent =
-        "Moves: " + (history.length ? history.join(" ") : "(none)");
-
-      if (isSolved() && history.length > 0) {
-        history = [];
-        setStatus("Solved!", "All six 3D faces are complete!");
-        document.getElementById("historyLine").textContent = "Moves: (none)";
-      }
-    }
-
-    function handleMove(move) {
-      if (autoTimer) return;
-      twist(move, true);
-      if (!isSolved()) {
-        setStatus("Twisted " + move, "Drag the 3D cube to check other faces or click Get Hint.");
-      }
-    }
-
-    function handleScramble() {
-      if (autoTimer) {
-        clearInterval(autoTimer);
-        autoTimer = null;
-      }
-      const allMoves = [];
-      for (const f of FACES) allMoves.push(f, f + "'", f + "2");
-      let lastFace = null;
-      const seq = [];
-      for (let i = 0; i < 15; i++) {
-        const choices = allMoves.filter(m => m[0] !== lastFace);
-        const pick = choices[Math.floor(Math.random() * choices.length)];
-        twist(pick, true);
-        seq.push(pick);
-        lastFace = pick[0];
-      }
-      setStatus("Scrambled!", "Applied 15 random moves: " + seq.join(" "));
-    }
-
-    function handleHint() {
-      if (isSolved()) {
-        setStatus("Hint", "The cube is already solved!");
-        return;
-      }
-      const whiteEdges = [1, 3, 5, 7].filter(i => state.U[i] === "W").length;
-      const undoMove = history.length ? invertMove(history[history.length - 1]) : null;
-      let hintText = whiteEdges < 4
-        ? `Step 1: Build the White Cross on UP (${whiteEdges}/4 white edges placed). `
-        : "Step 2: White cross is on UP! Next, match White corners and middle-layer edges. ";
-      if (undoMove) {
-        hintText += `Next best move to unwind your last turn: ${undoMove}`;
-      }
-      setStatus("Hint", hintText);
-    }
-
-    function handleSolve() {
-      if (isSolved() || history.length === 0) {
-        setStatus("Solution", "The cube is already solved.");
-        return;
-      }
-      const solution = [...history].reverse().map(invertMove);
-      const nextStep = solution[0];
-      twist(nextStep, true);
-      setStatus(
-        "Step-by-Step Solution",
-        `Applied ${nextStep}. Remaining moves: ${solution.slice(1).join(" ") || "Done!"}`
-      );
-    }
-
-    function handleAutoSolve() {
-      if (isSolved() || history.length === 0) {
-        setStatus("Auto-Solve", "The cube is already solved.");
-        return;
-      }
-      if (autoTimer) return;
-      setStatus("Auto-Solving...", "Unwinding moves automatically...");
-      autoTimer = setInterval(() => {
-        if (history.length === 0 || isSolved()) {
-          clearInterval(autoTimer);
-          autoTimer = null;
-          render();
-          return;
-        }
-        const nextStep = invertMove(history[history.length - 1]);
-        twist(nextStep, true);
-      }, 250);
-    }
-
-    function handleReset() {
-      resetState();
-      render();
-      applyCameraTransform();
-      setStatus("Reset", "Cube restored to solved state.");
-    }
-
-    function initButtons() {
-      const cwRow = document.getElementById("cwButtons");
-      const ccwRow = document.getElementById("ccwButtons");
+      const el = document.getElementById("cube");
+      el.innerHTML = "";
       for (const f of FACES) {
-        const b1 = document.createElement("button");
-        b1.textContent = f;
-        b1.onclick = () => handleMove(f);
-        cwRow.appendChild(b1);
-
-        const b2 = document.createElement("button");
-        b2.textContent = f + "'";
-        b2.onclick = () => handleMove(f + "'");
-        ccwRow.appendChild(b2);
+        const div = document.createElement("div");
+        div.className = `face f-${f}`;
+        for (const c of state[f]) {
+          const s = document.createElement("div");
+          s.className = `st c-${c}`;
+          div.appendChild(s);
+        }
+        el.appendChild(div);
+      }
+      document.getElementById("hist").textContent = "Moves: " + (history.length ? history.join(" ") : "(none)");
+      if (isSolved() && history.length) {
+        history = [];
+        setInfo("Solved!", "Nice job—all 6 faces match!");
+        document.getElementById("hist").textContent = "Moves: (none)";
       }
     }
 
-    initButtons();
-    setupDrag();
-    resetState();
-    render();
-    applyCameraTransform();
+    function doMove(m) {
+      if (timer) return;
+      twist(m, true);
+      if (!isSolved()) setInfo("Twisted " + m, "Drag the cube to see the back or click Get Hint.");
+    }
+
+    function scramble() {
+      if (timer) { clearInterval(timer); timer = null; }
+      const pool = FACES.flatMap(f => [f, f + "'", f + "2"]);
+      let last = "", seq = [];
+      for (let i = 0; i < 15; i++) {
+        const opts = pool.filter(x => x[0] !== last);
+        const pick = opts[Math.floor(Math.random() * opts.length)];
+        twist(pick, true); seq.push(pick); last = pick[0];
+      }
+      setInfo("Scrambled!", "Moves applied: " + seq.join(" "));
+    }
+
+    function hint() {
+      if (isSolved()) return setInfo("Hint", "Already solved!");
+      const w = [1,3,5,7].filter(i => state.U[i] === "W").length;
+      const tip = w < 4 ? `White cross progress: ${w}/4 edges on UP.` : "White cross done! Match corners & middle layer next.";
+      const undo = history.length ? ` Best next undo move: ${inv(history[history.length - 1])}` : "";
+      setInfo("Hint", tip + undo);
+    }
+
+    function stepSolve() {
+      if (isSolved() || !history.length) return setInfo("Solution", "Already solved!");
+      const sol = [...history].reverse().map(inv);
+      twist(sol[0], true);
+      setInfo("Step Solve", `Applied ${sol[0]}. Remaining: ${sol.slice(1).join(" ") || "Done!"}`);
+    }
+
+    function autoSolve() {
+      if (isSolved() || !history.length || timer) return;
+      setInfo("Auto-Solving...", "Reversing moves...");
+      timer = setInterval(() => {
+        if (!history.length || isSolved()) { clearInterval(timer); timer = null; return render(); }
+        twist(inv(history[history.length - 1]), true);
+      }, 240);
+    }
+
+    function resetAll() {
+      if (timer) { clearInterval(timer); timer = null; }
+      FACES.forEach(f => state[f] = Array(9).fill(COLORS[f]));
+      history = []; render(); updateCam();
+      setInfo("Reset", "Cube reset to solved state.");
+    }
+
+    FACES.forEach(f => {
+      const b1 = document.createElement("button"); b1.textContent = f; b1.onclick = () => doMove(f);
+      document.getElementById("cwRow").appendChild(b1);
+      const b2 = document.createElement("button"); b2.textContent = f + "'"; b2.onclick = () => doMove(f + "'");
+      document.getElementById("ccwRow").appendChild(b2);
+    });
+
+    resetAll();
   </script>
 </body>
 </html>
