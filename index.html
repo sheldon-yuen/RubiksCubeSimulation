@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Animated Rubik's Cube</title>
+  <title>3D Rubik's Cube Simulator</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -11,35 +11,46 @@
       display: flex; flex-direction: column; align-items: center; padding: 20px 14px;
     }
     h1 { margin: 0 0 4px; font-size: 1.65rem; }
-    .sub { margin: 0 0 16px; color: #94a3b8; font-size: 0.92rem; text-align: center; }
+    .sub { margin: 0 0 14px; color: #94a3b8; font-size: 0.9rem; text-align: center; }
     .app {
-      width: 100%; max-width: 740px; background: #1e293b; border-radius: 16px;
+      width: 100%; max-width: 780px; background: #1e293b; border-radius: 16px;
       padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.35);
-      display: flex; flex-direction: column; align-items: center; gap: 18px;
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
     }
+    .hud {
+      width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 10px; background: #0f172a; padding: 10px 14px;
+      border-radius: 10px; border: 1px solid #334155; font-size: 0.9rem;
+    }
+    .hud-stats { display: flex; gap: 18px; font-weight: 600; }
+    .hud-stats span { color: #38bdf8; }
     .stage {
-      width: 100%; height: 310px; display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 300px; display: flex; align-items: center; justify-content: center;
       perspective: 900px; cursor: grab; user-select: none; touch-action: none;
-      background: radial-gradient(circle, rgba(56,189,248,0.12), transparent 70%);
-      border-radius: 12px; border: 1px solid rgba(148,163,184,0.18);
+      background: radial-gradient(circle, rgba(56,189,248,0.14), transparent 70%);
+      border-radius: 12px; border: 1px solid rgba(148,163,184,0.18); position: relative;
     }
     .stage:active { cursor: grabbing; }
     .cube {
       width: 0; height: 0; position: relative;
       transform-style: preserve-3d; transform: rotateX(-25deg) rotateY(35deg);
     }
-    .pivot {
-      width: 0; height: 0; position: absolute;
-      transform-style: preserve-3d;
-    }
+    .pivot { width: 0; height: 0; position: absolute; transform-style: preserve-3d; }
     .cubie {
       width: 52px; height: 52px; position: absolute;
       left: -26px; top: -26px; transform-style: preserve-3d;
     }
     .sticker {
       position: absolute; width: 48px; height: 48px; left: 2px; top: 2px;
-      border-radius: 6px; border: 2px solid #020617;
-      backface-visibility: hidden;
+      border-radius: 7px; border: 2px solid #020617;
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -3px 5px rgba(0,0,0,0.35);
+      backface-visibility: hidden; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.85rem; color: rgba(2,6,23,0.75);
+      transition: outline 0.15s ease, filter 0.15s ease;
+    }
+    .sticker.highlight {
+      outline: 3px solid #38bdf8;
+      filter: brightness(1.18);
     }
     .s-F { transform: translateZ(26px); }
     .s-B { transform: rotateY(180deg) translateZ(26px); }
@@ -51,36 +62,48 @@
     .c-W { background: #ffffff; } .c-R { background: #ef4444; }
     .c-G { background: #22c55e; } .c-Y { background: #eab308; }
     .c-O { background: #f97316; } .c-B { background: #3b82f6; }
-    .c-X { background: #090d16; }
+    .c-X { background: #090d16; box-shadow: none; }
 
-    .rows { width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; }
-    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+    .rows { width: 100%; display: flex; flex-direction: column; gap: 7px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
     button {
       background: #334155; color: #f8fafc; border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      border-radius: 8px; padding: 7px 11px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
     }
     button:hover { background: #475569; }
     .btn-blue { background: #0284c7; } .btn-blue:hover { background: #0369a1; }
     .btn-amber { background: #d97706; } .btn-amber:hover { background: #b45309; }
     .btn-green { background: #16a34a; } .btn-green:hover { background: #15803d; }
+    .btn-red { background: #dc2626; } .btn-red:hover { background: #b91c1c; }
 
     .box {
       width: 100%; background: #0f172a; border: 1px solid #334155;
-      border-radius: 10px; padding: 14px 16px; font-size: 0.9rem; line-height: 1.5;
+      border-radius: 10px; padding: 13px 15px; font-size: 0.88rem; line-height: 1.45;
     }
-    .box-title { font-weight: 700; color: #38bdf8; margin-bottom: 4px; }
+    .box-title { font-weight: 700; color: #38bdf8; margin-bottom: 3px; }
     .explain {
-      margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b;
-      color: #cbd5e1; font-size: 0.86rem;
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid #1e293b;
+      color: #cbd5e1; font-size: 0.84rem;
     }
-    .hist { margin-top: 8px; font-size: 0.8rem; color: #94a3b8; word-break: break-word; }
+    .hist { margin-top: 7px; font-size: 0.79rem; color: #94a3b8; word-break: break-word; }
   </style>
 </head>
 <body>
-  <h1>3D Animated Rubik's Cube</h1>
-  <p class="sub">Drag to rotate the 3D view. Click buttons to animate each 90° slice twist.</p>
+  <h1>3D Rubik's Cube Simulator</h1>
+  <p class="sub">Drag to rotate view • Keys: U R F D L B (+Shift for ') • Arrow keys rotate camera • Z to undo</p>
 
   <main class="app">
+    <div class="hud">
+      <div class="hud-stats">
+        <div>Moves: <span id="moveCount">0</span></div>
+        <div>Time: <span id="timerText">00:00</span></div>
+      </div>
+      <div class="row">
+        <button onclick="toggleLabels()" id="labelBtn">Labels: Off</button>
+        <button onclick="resetView()">Reset View</button>
+      </div>
+    </div>
+
     <div class="stage" id="stage">
       <div class="cube" id="cube"><div class="pivot" id="pivot"></div></div>
     </div>
@@ -88,21 +111,22 @@
     <div class="rows">
       <div class="row" id="cwRow"></div>
       <div class="row" id="ccwRow"></div>
+      <div class="row" id="dblRow"></div>
       <div class="row">
         <button class="btn-blue" onclick="scramble()">Scramble</button>
         <button class="btn-amber" onclick="hint()">Get Hint</button>
         <button class="btn-green" onclick="stepSolve()">Step Solve</button>
         <button onclick="autoSolve()">Auto-Solve</button>
-        <button onclick="resetView()">Reset View</button>
+        <button class="btn-red" onclick="stopAnim()">Stop</button>
         <button onclick="resetAll()">Reset Cube</button>
       </div>
     </div>
 
     <div class="box">
       <div class="box-title" id="title">Ready</div>
-      <div id="msg">Drag anywhere on the cube to inspect all 6 faces, or click Scramble!</div>
-      <div class="explain" id="explain">Tip: Letters stand for Up (U), Right (R), Front (F), Down (D), Left (L), Back (B). A prime symbol (') means counter-clockwise.</div>
-      <div class="hist" id="hist">Moves: (none)</div>
+      <div id="msg">Click Scramble to start the timer, or twist any layer using buttons or your keyboard!</div>
+      <div class="explain" id="explain">Tip: Highlighted stickers show which layer a hint wants you to turn next.</div>
+      <div class="hist" id="hist">History: (none)</div>
     </div>
   </main>
 
@@ -114,8 +138,10 @@
       F: "Front (Green) layer", B: "Back (Blue) layer"
     };
     const STEP = 54;
-    let cubies = [], history = [], busy = false;
+    let cubies = [], history = [], busy = false, abortFlag = false;
+    let moveCounter = 0, showLabels = false;
     let rx = -25, ry = 35, drag = false, lx = 0, ly = 0;
+    let startTime = null, clockInterval = null;
 
     const cubeEl = document.getElementById("cube");
     const pivotEl = document.getElementById("pivot");
@@ -133,7 +159,54 @@
     };
     stageEl.onpointerup = stageEl.onpointercancel = () => { drag = false; };
 
+    function startClock() {
+      if (clockInterval) return;
+      startTime = Date.now();
+      clockInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        document.getElementById("timerText").textContent = `${m}:${s}`;
+      }, 250);
+    }
+
+    function stopClock() {
+      clearInterval(clockInterval);
+      clockInterval = null;
+    }
+
     function inv(m) { return m.endsWith("'") ? m[0] : m.endsWith("2") ? m : m + "'"; }
+
+    function clearHighlights() {
+      document.querySelectorAll(".sticker.highlight").forEach(el => el.classList.remove("highlight"));
+    }
+
+    function highlightSlice(faceLetter) {
+      clearHighlights();
+      const spec = getMoveSpec(faceLetter);
+      if (!spec) return;
+      cubies.filter(spec.match).forEach(c => {
+        c.el.querySelectorAll(".sticker").forEach(s => {
+          if (!s.classList.contains("c-X")) s.classList.add("highlight");
+        });
+      });
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      document.getElementById("labelBtn").textContent = `Labels: ${showLabels ? "On" : "Off"}`;
+      refreshStickerLabels();
+    }
+
+    function refreshStickerLabels() {
+      cubies.forEach(c => {
+        FACES.forEach(f => {
+          const el = c.el.querySelector(`.s-${f}`);
+          const col = c.stickers[f];
+          el.textContent = (showLabels && col !== "X") ? col : "";
+        });
+      });
+    }
 
     function setInfo(t, m, exp = "") {
       document.getElementById("title").textContent = t;
@@ -144,10 +217,10 @@
     }
 
     function updateHist() {
-      document.getElementById("hist").textContent = "Moves: " + (history.length ? history.join(" ") : "(none)");
+      document.getElementById("hist").textContent = "History: " + (history.length ? history.join(" ") : "(none)");
+      document.getElementById("moveCount").textContent = moveCounter;
     }
 
-    // Standard 3D right-handed coordinates: +X Right, +Y Down, +Z Front
     function buildCubies() {
       cubeEl.querySelectorAll(".cubie").forEach(el => el.remove());
       pivotEl.innerHTML = "";
@@ -158,12 +231,9 @@
             const el = document.createElement("div");
             el.className = "cubie";
             const stickers = {
-              U: y === -1 ? "W" : "X",
-              D: y === 1  ? "Y" : "X",
-              R: x === 1  ? "R" : "X",
-              L: x === -1 ? "O" : "X",
-              F: z === 1  ? "G" : "X",
-              B: z === -1 ? "B" : "X"
+              U: y === -1 ? "W" : "X", D: y === 1 ? "Y" : "X",
+              R: x === 1 ? "R" : "X",  L: x === -1 ? "O" : "X",
+              F: z === 1 ? "G" : "X",  B: z === -1 ? "B" : "X"
             };
             for (const f of FACES) {
               const s = document.createElement("div");
@@ -177,6 +247,7 @@
           }
         }
       }
+      refreshStickerLabels();
     }
 
     function applyCubieTransform(c) {
@@ -185,7 +256,6 @@
     }
 
     function rotateStickerMap(st, axis, dir) {
-      // dir = +1 means +90 deg around axis in CSS 3D (+X right, +Y down, +Z front)
       const n = { ...st };
       if (axis === "x") {
         if (dir === 1) { n.U = st.F; n.B = st.U; n.D = st.B; n.F = st.D; }
@@ -202,7 +272,6 @@
 
     function getMoveSpec(m) {
       const f = m[0], prime = m.endsWith("'");
-      // Returns axis, layer filter, and CSS rotation angle (+90 or -90) for clockwise face turn
       const specs = {
         R: { axis: "x", match: c => c.x === 1,  angle: prime ? -90 : 90 },
         L: { axis: "x", match: c => c.x === -1, angle: prime ? 90 : -90 },
@@ -214,13 +283,14 @@
       return specs[f];
     }
 
-    function animateMove(m, rec = true, speed = 220) {
+    function animateMove(m, rec = true, speed = 200, countUserMove = false) {
       return new Promise((resolve) => {
+        clearHighlights();
         if (m.endsWith("2")) {
           const single = m[0];
-          animateMove(single, false, speed * 0.75).then(() => {
-            animateMove(single, false, speed * 0.75).then(() => {
-              if (rec) recordMove(m);
+          animateMove(single, false, speed * 0.7, false).then(() => {
+            animateMove(single, false, speed * 0.7, false).then(() => {
+              if (rec) recordMove(m, countUserMove);
               resolve();
             });
           });
@@ -259,20 +329,23 @@
 
           pivotEl.style.transition = "none";
           pivotEl.style.transform = "none";
-          if (rec) recordMove(m);
+          if (rec) recordMove(m, countUserMove);
           resolve();
         }, speed + 15);
       });
     }
 
-    function recordMove(m) {
+    function recordMove(m, countUserMove) {
+      if (countUserMove) moveCounter++;
       if (history.length && inv(history[history.length - 1]) === m) history.pop();
       else history.push(m);
       updateHist();
       if (isSolved() && history.length) {
+        const finalTime = document.getElementById("timerText").textContent;
+        stopClock();
         history = [];
         updateHist();
-        setInfo("Solved!", "Congratulations—every 3D piece is back in its solved spot!", "All 6 outer faces now show a single solid color.");
+        setInfo("Solved!", `Completed in ${moveCounter} moves (${finalTime})!`, "All 6 faces match. Click Scramble to play another round.");
       }
     }
 
@@ -285,13 +358,21 @@
       return checks.every(([f, fn]) => new Set(cubies.filter(fn).map(c => c.stickers[f])).size === 1);
     }
 
+    function stopAnim() {
+      if (busy) {
+        abortFlag = true;
+        setInfo("Stopping...", "Finishing the current twist and pausing.", "");
+      }
+    }
+
     async function doMove(m) {
       if (busy) return;
       busy = true;
-      await animateMove(m, true, 220);
+      if (!clockInterval && !isSolved()) startClock();
+      await animateMove(m, true, 200, true);
       if (!isSolved()) {
-        const dirText = m.endsWith("'") ? "counter-clockwise" : "clockwise";
-        setInfo(`Twisted ${m}`, `Rotated the ${MOVE_INFO[m[0]]} 90° ${dirText}.`, "Click Get Hint anytime if you want a guided next move.");
+        if (!clockInterval) startClock();
+        setInfo(`Twisted ${m}`, describeMove(m), "Use Get Hint if you want to highlight the next recommended layer.");
       }
       busy = false;
     }
@@ -299,95 +380,122 @@
     async function scramble() {
       if (busy) return;
       busy = true;
-      const pool = FACES.flatMap(f => [f, f + "'"]);
+      abortFlag = false;
+      stopClock();
+      moveCounter = 0;
+      document.getElementById("timerText").textContent = "00:00";
+      const pool = FACES.flatMap(f => [f, f + "'", f + "2"]);
       let last = "", seq = [];
-      setInfo("Scrambling...", "Animating 12 random twists...", "");
-      for (let i = 0; i < 12; i++) {
+      setInfo("Scrambling...", "Mixing up 14 moves (click Stop anytime to pause)...", "");
+      for (let i = 0; i < 14; i++) {
+        if (abortFlag) break;
         const opts = pool.filter(x => x[0] !== last);
         const pick = opts[Math.floor(Math.random() * opts.length)];
-        await animateMove(pick, true, 110);
+        await animateMove(pick, true, 105, false);
         seq.push(pick); last = pick[0];
       }
-      setInfo("Scrambled!", `Applied 12 moves: ${seq.join(" ")}`, "Try twisting layers back yourself, or click Get Hint for a step-by-step explanation.");
+      startClock();
+      setInfo("Scrambled!", `Applied: ${seq.join(" ")}`, "Timer started! Twist layers back or press Z to undo your last move.");
       busy = false;
     }
 
     function describeMove(m) {
       const faceName = MOVE_INFO[m[0]];
+      if (m.endsWith("2")) return `Turn the ${faceName} 180° (half turn).`;
       const dir = m.endsWith("'") ? "counter-clockwise (90° left)" : "clockwise (90° right)";
       return `Turn the ${faceName} ${dir}.`;
     }
 
     function hint() {
       if (isSolved()) {
-        return setInfo("Hint: Already Solved", "No moves needed—the cube is completely solved!", "Click Scramble to mix up the pieces again.");
+        clearHighlights();
+        return setInfo("Hint: Solved", "Every piece is already in place!", "Click Scramble to start a new puzzle.");
       }
       const whiteEdges = cubies.filter(c => c.y === -1 && (Math.abs(c.x) + Math.abs(c.z) === 1) && c.stickers.U === "W").length;
       const whiteCorners = cubies.filter(c => c.y === -1 && Math.abs(c.x) === 1 && Math.abs(c.z) === 1 && c.stickers.U === "W").length;
 
-      let stageGoal = "";
-      if (whiteEdges < 4) {
-        stageGoal = `Stage 1 — White Cross (${whiteEdges}/4 edges placed): Bring the remaining white edge pieces to the top (U) layer so their side colors match the center tiles.`;
-      } else if (whiteCorners < 4) {
-        stageGoal = `Stage 2 — White Corners (${whiteCorners}/4 corners placed): Your white cross is complete! Insert the 4 white corner pieces into the top layer to finish the first layer.`;
-      } else {
-        stageGoal = "Stage 3 — Middle & Yellow Layers: Top layer is white! Next, align the middle-layer edges and orient the bottom Yellow (D) face.";
-      }
+      let stageGoal = whiteEdges < 4
+        ? `Stage 1 — White Cross (${whiteEdges}/4 white edges on top): Align white edges with the top center and matching side centers.`
+        : whiteCorners < 4
+        ? `Stage 2 — White Corners (${whiteCorners}/4 white corners on top): Finish placing the 4 corner pieces on the top layer.`
+        : "Stage 3 — Middle & Bottom Layers: Top White face is complete! Focus on middle-layer edges and the bottom Yellow layer.";
 
       if (history.length) {
         const nextUndo = inv(history[history.length - 1]);
-        const remaining = history.length;
+        highlightSlice(nextUndo[0]);
         setInfo(
           `Hint: Try move ${nextUndo}`,
-          `${describeMove(nextUndo)} This directly undoes your last twist (${remaining} move${remaining > 1 ? "s" : ""} away from solved).`,
-          `Why this helps: ${stageGoal}`
+          `${describeMove(nextUndo)} The highlighted layer shows the exact 9 pieces that will move.`,
+          `Current Progress: ${stageGoal} (${history.length} move${history.length > 1 ? "s" : ""} from solved).`
         );
       } else {
-        setInfo("Hint", stageGoal, "Use the move buttons below to rotate individual layers.");
+        setInfo("Hint", stageGoal, "Twist any face to begin.");
       }
     }
 
     async function stepSolve() {
       if (busy) return;
-      if (isSolved() || !history.length) return setInfo("Step Solve", "The cube is already solved!", "");
+      if (isSolved() || !history.length) return setInfo("Step Solve", "Already solved!", "");
       busy = true;
       const next = inv(history[history.length - 1]);
-      await animateMove(next, true, 230);
+      await animateMove(next, true, 220, true);
       const left = history.length;
       setInfo(
         `Step Solve: Applied ${next}`,
-        `${describeMove(next)} ${left ? `${left} step${left > 1 ? "s" : ""} remaining.` : "Cube solved!"}`,
-        left ? "Click Step Solve again to animate the next move, or Auto-Solve to finish all remaining steps." : ""
+        `${describeMove(next)} ${left ? `${left} move${left > 1 ? "s" : ""} left.` : "Solved!"}`,
+        left ? "Click Step Solve again for the next move, or Auto-Solve to finish." : ""
       );
       busy = false;
     }
 
     async function autoSolve() {
       if (busy) return;
-      if (isSolved() || !history.length) return setInfo("Auto-Solve", "The cube is already solved!", "");
+      if (isSolved() || !history.length) return setInfo("Auto-Solve", "Already solved!", "");
       busy = true;
-      setInfo("Auto-Solving...", "Animating the reverse sequence step by step...", "Watch how reversing each twist in opposite order restores every cubie.");
-      while (history.length && !isSolved()) {
+      abortFlag = false;
+      setInfo("Auto-Solving...", "Unwinding moves (click Stop to pause)...", "Each step reverses the previous twist in opposite order.");
+      while (history.length && !isSolved() && !abortFlag) {
         const next = inv(history[history.length - 1]);
-        await animateMove(next, true, 180);
+        await animateMove(next, true, 165, true);
       }
+      if (abortFlag) setInfo("Paused", "Auto-Solve stopped.", "Click Auto-Solve or Step Solve to continue.");
       busy = false;
     }
 
     function resetAll() {
       if (busy) return;
+      stopClock();
       history = [];
+      moveCounter = 0;
+      document.getElementById("timerText").textContent = "00:00";
       buildCubies();
       updateHist();
       updateCam();
-      setInfo("Reset", "All 27 cubie pieces restored to the solved position.", "Drag to inspect the 3D cube or click Scramble.");
+      setInfo("Reset", "Cube restored to solved state.", "Drag the 3D cube to inspect all sides or click Scramble.");
     }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      const key = e.key.toUpperCase();
+      if (FACES.includes(key)) {
+        e.preventDefault();
+        doMove(e.shiftKey ? key + "'" : key);
+      } else if (key === "Z" && history.length) {
+        e.preventDefault();
+        stepSolve();
+      } else if (e.key === "ArrowLeft")  { ry -= 12; updateCam(); }
+      else if (e.key === "ArrowRight") { ry += 12; updateCam(); }
+      else if (e.key === "ArrowUp")    { rx = Math.min(85, rx + 12); updateCam(); }
+      else if (e.key === "ArrowDown")  { rx = Math.max(-85, rx - 12); updateCam(); }
+    });
 
     FACES.forEach(f => {
       const b1 = document.createElement("button"); b1.textContent = f; b1.onclick = () => doMove(f);
       document.getElementById("cwRow").appendChild(b1);
       const b2 = document.createElement("button"); b2.textContent = f + "'"; b2.onclick = () => doMove(f + "'");
       document.getElementById("ccwRow").appendChild(b2);
+      const b3 = document.createElement("button"); b3.textContent = f + "2"; b3.onclick = () => doMove(f + "2");
+      document.getElementById("dblRow").appendChild(b3);
     });
 
     resetAll();
