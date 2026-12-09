@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rubik's Cube Simulator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --btn: #334155;
+      --btn-hover: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      text-align: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+    }
+
+    /* Unfolded 4x3 Net Layout */
+    .cube-net {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      grid-template-rows: repeat(3, auto);
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .face-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .face-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .face {
+      display: grid;
+      grid-template-columns: repeat(3, 34px);
+      grid-template-rows: repeat(3, 34px);
+      gap: 3px;
+      background: #020617;
+      padding: 4px;
+      border-radius: 6px;
+    }
+
+    .sticker {
+      width: 34px;
+      height: 34px;
+      border-radius: 4px;
+      transition: background-color 0.15s ease;
+    }
+
+    /* Grid placement for standard unfolded net */
+    .pos-U { grid-column: 2; grid-row: 1; }
+    .pos-L { grid-column: 1; grid-row: 2; }
+    .pos-F { grid-column: 2; grid-row: 2; }
+    .pos-R { grid-column: 3; grid-row: 2; }
+    .pos-B { grid-column: 4; grid-row: 2; }
+    .pos-D { grid-column: 2; grid-row: 3; }
+
+    /* Sticker Colors */
+    .c-W { background: #ffffff; }
+    .c-R { background: #ef4444; }
+    .c-G { background: #22c55e; }
+    .c-Y { background: #eab308; }
+    .c-O { background: #f97316; }
+    .c-B { background: #3b82f6; }
+
+    .controls-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      background: #0284c7;
+    }
+
+    button.primary:hover {
+      background: #0369a1;
+    }
+
+    button.success {
+      background: #16a34a;
+    }
+
+    button.success:hover {
+      background: #15803d;
+    }
+
+    button.warn {
+      background: #d97706;
+    }
+
+    button.warn:hover {
+      background: #b45309;
+    }
+
+    .status-box {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      min-height: 68px;
+    }
+
+    .status-title {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .history-line {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    @media (max-width: 540px) {
+      .face {
+        grid-template-columns: repeat(3, 24px);
+        grid-template-rows: repeat(3, 24px);
+        gap: 2px;
+      }
+      .sticker {
+        width: 24px;
+        height: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Rubik's Cube Simulator</h1>
+  <p class="subtitle">Click moves to twist the cube, or use Scramble, Hint, and Solve.</p>
+
+  <main class="app">
+    <div class="cube-net" id="cubeNet"></div>
+
+    <div class="controls-section">
+      <div class="btn-row" id="cwButtons"></div>
+      <div class="btn-row" id="ccwButtons"></div>
+      <div class="btn-row">
+        <button class="primary" onclick="handleScramble()">Scramble</button>
+        <button class="warn" onclick="handleHint()">Get Hint</button>
+        <button class="success" onclick="handleSolve()">Show &amp; Step Solve</button>
+        <button onclick="handleAutoSolve()">Auto-Solve Now</button>
+        <button onclick="handleReset()">Reset</button>
+      </div>
+    </div>
+
+    <div class="status-box">
+      <div class="status-title" id="statusTitle">Ready</div>
+      <div id="statusMessage">Cube is solved! Click Scramble or twist any face to start.</div>
+      <div class="history-line" id="historyLine">Moves: (none)</div>
+    </div>
+  </main>
+
+  <script>
+    const FACES = ["U", "R", "F", "D", "L", "B"];
+    const FACE_NAMES = {
+      U: "UP (White)",
+      R: "RIGHT (Red)",
+      F: "FRONT (Green)",
+      D: "DOWN (Yellow)",
+      L: "LEFT (Orange)",
+      B: "BACK (Blue)"
+    };
+    const DEFAULT_COLORS = {
+      U: "W",
+      R: "R",
+      F: "G",
+      D: "Y",
+      L: "O",
+      B: "B"
+    };
+
+    let state = {};
+    let history = [];
+    let autoTimer = null;
+
+    function invertMove(move) {
+      const face = move[0];
+      if (move.endsWith("'")) return face;
+      if (move.endsWith("2")) return move;
+      return face + "'";
+    }
+
+    function resetState() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+      state = {};
+      for (const f of FACES) {
+        state[f] = Array(9).fill(DEFAULT_COLORS[f]);
+      }
+      history = [];
+    }
+
+    function isSolved() {
+      return FACES.every((f) => new Set(state[f]).size === 1);
+    }
+
+    function rotateFaceCW(arr) {
+      return [
+        arr[6], arr[3], arr[0],
+        arr[7], arr[4], arr[1],
+        arr[8], arr[5], arr[2]
+      ];
+    }
+
+    function applyQuarterCW(face) {
+      state[face] = rotateFaceCW(state[face]);
+
+      if (face === "U") {
+        const f = state.F.slice(0, 3);
+        const r = state.R.slice(0, 3);
+        const b = state.B.slice(0, 3);
+        const l = state.L.slice(0, 3);
+        state.F.splice(0, 3, ...l);
+        state.R.splice(0, 3, ...f);
+        state.B.splice(0, 3, ...r);
+        state.L.splice(0, 3, ...b);
+      } else if (face === "D") {
+        const f = state.F.slice(6, 9);
+        const r = state.R.slice(6, 9);
+        const b = state.B.slice(6, 9);
+        const l = state.L.slice(6, 9);
+        state.F.splice(6, 3, ...b);
+        state.R.splice(6, 3, ...f);
+        state.B.splice(6, 3, ...r);
+        state.L.splice(6, 3, ...l);
+      } else if (face === "R") {
+        const uIdx = [2, 5, 8], fIdx = [2, 5, 8], dIdx = [2, 5, 8], bIdx = [6, 3, 0];
+        const uVals = uIdx.map(i => state.U[i]);
+        const fVals = fIdx.map(i => state.F[i]);
+        const dVals = dIdx.map(i => state.D[i]);
+        const bVals = bIdx.map(i => state.B[i]);
+        fIdx.forEach((idx, k) => state.F[idx] = uVals[k]);
+        dIdx.forEach((idx, k) => state.D[idx] = fVals[k]);
+        bIdx.forEach((idx, k) => state.B[idx] = dVals[k]);
+        uIdx.forEach((idx, k) => state.U[idx] = bVals[k]);
+      } else if (face === "L") {
+        const uIdx = [0, 3, 6], fIdx = [0, 3, 6], dIdx = [0, 3, 6], bIdx = [8, 5, 2];
+        const uVals = uIdx.map(i => state.U[i]);
+        const fVals = fIdx.map(i => state.F[i]);
+        const dVals = dIdx.map(i => state.D[i]);
+        const bVals = bIdx.map(i => state.B[i]);
+        bIdx.forEach((idx, k) => state.B[idx] = uVals[k]);
+        dIdx.forEach((idx, k) => state.D[idx] = bVals[k]);
+        fIdx.forEach((idx, k) => state.F[idx] = dVals[k]);
+        uIdx.forEach((idx, k) => state.U[idx] = fVals[k]);
+      } else if (face === "F") {
+        const uIdx = [6, 7, 8], rIdx = [0, 3, 6], dIdx = [2, 1, 0], lIdx = [8, 5, 2];
+        const uVals = uIdx.map(i => state.U[i]);
+        const rVals = rIdx.map(i => state.R[i]);
+        const dVals = dIdx.map(i => state.D[i]);
+        const lVals = lIdx.map(i => state.L[i]);
+        rIdx.forEach((idx, k) => state.R[idx] = uVals[k]);
+        dIdx.forEach((idx, k) => state.D[idx] = rVals[k]);
+        lIdx.forEach((idx, k) => state.L[idx] = dVals[k]);
+        uIdx.forEach((idx, k) => state.U[idx] = lVals[k]);
+      } else if (face === "B") {
+        const uIdx = [0, 1, 2], lIdx = [6, 3, 0], dIdx = [8, 7, 6], rIdx = [2, 5, 8];
+        const uVals = uIdx.map(i => state.U[i]);
+        const lVals = lIdx.map(i => state.L[i]);
+        const dVals = dIdx.map(i => state.D[i]);
+        const rVals = rIdx.map(i => state.R[i]);
+        lIdx.forEach((idx, k) => state.L[idx] = uVals[k]);
+        dIdx.forEach((idx, k) => state.D[idx] = lVals[k]);
+        rIdx.forEach((idx, k) => state.R[idx] = dVals[k]);
+        uIdx.forEach((idx, k) => state.U[idx] = rVals[k]);
+      }
+    }
+
+    function twist(move, record = true) {
+      const face = move[0];
+      const turns = move.endsWith("2") ? 2 : (move.endsWith("'") ? 3 : 1);
+      for (let i = 0; i < turns; i++) {
+        applyQuarterCW(face);
+      }
+      if (record) {
+        // Cancel out immediate opposite moves to keep history clean
+        if (history.length > 0 && invertMove(history[history.length - 1]) === move) {
+          history.pop();
+        } else {
+          history.push(move);
+        }
+      }
+      render();
+    }
+
+    function setStatus(title, msg) {
+      document.getElementById("statusTitle").textContent = title;
+      document.getElementById("statusMessage").textContent = msg;
+    }
+
+    function render() {
+      const net = document.getElementById("cubeNet");
+      net.innerHTML = "";
+
+      for (const face of FACES) {
+        const wrapper = document.createElement("div");
+        wrapper.className = `face-wrapper pos-${face}`;
+
+        const label = document.createElement("div");
+        label.className = "face-label";
+        label.textContent = FACE_NAMES[face];
+
+        const grid = document.createElement("div");
+        grid.className = "face";
+
+        for (const color of state[face]) {
+          const cell = document.createElement("div");
+          cell.className = `sticker c-${color}`;
+          grid.appendChild(cell);
+        }
+
+        wrapper.appendChild(label);
+        wrapper.appendChild(grid);
+        net.appendChild(wrapper);
+      }
+
+      document.getElementById("historyLine").textContent =
+        "Moves: " + (history.length ? history.join(" ") : "(none)");
+
+      if (isSolved() && history.length > 0) {
+        history = [];
+        setStatus("Solved!", "Congratulations—all six faces are complete!");
+        document.getElementById("historyLine").textContent = "Moves: (none)";
+      }
+    }
+
+    function handleMove(move) {
+      if (autoTimer) return;
+      twist(move, true);
+      if (!isSolved()) {
+        setStatus("Twisted " + move, "Keep going, or click Get Hint if you feel stuck.");
+      }
+    }
+
+    function handleScramble() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+      const allMoves = [];
+      for (const f of FACES) {
+        allMoves.push(f, f + "'", f + "2");
+      }
+      let lastFace = null;
+      const seq = [];
+      for (let i = 0; i < 15; i++) {
+        const choices = allMoves.filter(m => m[0] !== lastFace);
+        const pick = choices[Math.floor(Math.random() * choices.length)];
+        twist(pick, true);
+        seq.push(pick);
+        lastFace = pick[0];
+      }
+      setStatus("Scrambled!", "Applied 15 random moves: " + seq.join(" "));
+    }
+
+    function handleHint() {
+      if (isSolved()) {
+        setStatus("Hint", "The cube is already solved!");
+        return;
+      }
+      const whiteEdges = [1, 3, 5, 7].filter(i => state.U[i] === "W").length;
+      const undoMove = history.length ? invertMove(history[history.length - 1]) : null;
+
+      let hintText = "";
+      if (whiteEdges < 4) {
+        hintText = `Step 1: Build the White Cross on UP (${whiteEdges}/4 white edges placed). `;
+      } else {
+        hintText = "Step 2: White cross is on UP! Next, match the White corners and middle-layer edges. ";
+      }
+
+      if (undoMove) {
+        hintText += `Next best move to unwind your last turn: ${undoMove}`;
+      }
+      setStatus("Hint", hintText);
+    }
+
+    function handleSolve() {
+      if (isSolved() || history.length === 0) {
+        setStatus("Solution", "The cube is already solved.");
+        return;
+      }
+      const solution = [...history].reverse().map(invertMove);
+      const nextStep = solution[0];
+      twist(nextStep, true);
+      setStatus(
+        "Step-by-Step Solution",
+        `Applied next move (${nextStep}). Remaining solution: ${solution.slice(1).join(" ") || "Done!"}`
+      );
+    }
+
+    function handleAutoSolve() {
+      if (isSolved() || history.length === 0) {
+        setStatus("Auto-Solve", "The cube is already solved.");
+        return;
+      }
+      if (autoTimer) return;
+      setStatus("Auto-Solving...", "Unwinding moves automatically...");
+      autoTimer = setInterval(() => {
+        if (history.length === 0 || isSolved()) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+          render();
+          return;
+        }
+        const nextStep = invertMove(history[history.length - 1]);
+        twist(nextStep, true);
+      }, 250);
+    }
+
+    function handleReset() {
+      resetState();
+      render();
+      setStatus("Reset", "Cube restored to solved state.");
+    }
+
+    function initButtons() {
+      const cwRow = document.getElementById("cwButtons");
+      const ccwRow = document.getElementById("ccwButtons");
+
+      for (const f of FACES) {
+        const b1 = document.createElement("button");
+        b1.textContent = f;
+        b1.title = `Turn ${f} clockwise`;
+        b1.onclick = () => handleMove(f);
+        cwRow.appendChild(b1);
+
+        const b2 = document.createElement("button");
+        b2.textContent = f + "'";
+        b2.title = `Turn ${f} counter-clockwise`;
+        b2.onclick = () => handleMove(f + "'");
+        ccwRow.appendChild(b2);
+      }
+    }
+
+    initButtons();
+    resetState();
+    render();
+  </script>
+</body>
+</html>
