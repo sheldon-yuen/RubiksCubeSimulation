@@ -25,8 +25,8 @@
     .hud-stats { display: flex; gap: 18px; font-weight: 600; align-items: center; flex-wrap: wrap; }
     .hud-stats span { color: #38bdf8; font-variant-numeric: tabular-nums; }
     .stage {
-      width: 100%; height: 300px; display: flex; align-items: center; justify-content: center;
-      perspective: 900px; cursor: grab; user-select: none; touch-action: none;
+      width: 100%; height: 310px; display: flex; align-items: center; justify-content: center;
+      perspective: 950px; cursor: grab; user-select: none; touch-action: none;
       background: radial-gradient(circle, rgba(56,189,248,0.14), transparent 70%);
       border-radius: 12px; border: 1px solid rgba(148,163,184,0.18);
     }
@@ -35,10 +35,10 @@
       width: 0; height: 0; position: relative;
       transform-style: preserve-3d; transform: rotateX(-25deg) rotateY(35deg);
     }
-    .pivot { width: 0; height: 0; position: absolute; transform-style: preserve-3d; }
     .cubie {
       width: 52px; height: 52px; position: absolute;
       left: -26px; top: -26px; transform-style: preserve-3d;
+      will-change: transform;
     }
     .sticker {
       position: absolute; width: 48px; height: 48px; left: 2px; top: 2px;
@@ -47,12 +47,12 @@
       backface-visibility: hidden; display: flex; align-items: center; justify-content: center;
       font-weight: 800; font-size: 0.85rem; color: rgba(2,6,13,0.75);
     }
-    .s-F { transform: translateZ(26px); }
-    .s-B { transform: rotateY(180deg) translateZ(26px); }
-    .s-R { transform: rotateY(90deg) translateZ(26px); }
-    .s-L { transform: rotateY(-90deg) translateZ(26px); }
-    .s-U { transform: rotateX(90deg) translateZ(26px); }
-    .s-D { transform: rotateX(-90deg) translateZ(26px); }
+    .s-F { transform: translateZ(26.4px); }
+    .s-B { transform: rotateY(180deg) translateZ(26.4px); }
+    .s-R { transform: rotateY(90deg) translateZ(26.4px); }
+    .s-L { transform: rotateY(-90deg) translateZ(26.4px); }
+    .s-U { transform: rotateX(90deg) translateZ(26.4px); }
+    .s-D { transform: rotateX(-90deg) translateZ(26.4px); }
 
     .c-W { background: #ffffff; } .c-R { background: #ef4444; }
     .c-G { background: #22c55e; } .c-Y { background: #eab308; }
@@ -100,7 +100,7 @@
 </head>
 <body>
   <h1>3D Rubik's Cube Simulator</h1>
-  <p class="sub">Inspect &amp; scramble first • Press Start Timer to unlock layer moves (U R F D L B / +Shift for ') • S submits only when solved</p>
+  <p class="sub">Left-drag to rotate view • Right-click a face to twist (Shift + Right-click for ') • Start Timer to unlock moves • S submits when solved</p>
 
   <main class="app">
     <div class="hud">
@@ -117,7 +117,7 @@
     </div>
 
     <div class="stage" id="stage">
-      <div class="cube" id="cube"><div class="pivot" id="pivot"></div></div>
+      <div class="cube" id="cube"></div>
     </div>
 
     <div class="rows">
@@ -136,7 +136,7 @@
 
     <div class="box">
       <div class="box-title" id="title">Inspection Mode</div>
-      <div id="msg">Drag or use Arrow keys to inspect. Click Scramble (30 Moves), then press Start Timer to move the cube.</div>
+      <div id="msg">Left-drag to inspect. Click Scramble (30 Moves), press Start Timer, then left-click move buttons, use U R F D L B keys, or right-click a face to twist.</div>
     </div>
 
     <div class="lb-wrap">
@@ -159,16 +159,15 @@
 
   <script>
     const FACES = ["U", "R", "F", "D", "L", "B"];
-    const STORAGE_KEY = "rubiks_top10_leaderboard_v3";
+    const STORAGE_KEY = "rubiks_top10_leaderboard_v4";
     const MAX_ENTRIES = 10;
-    const STEP = 54;
+    const STEP = 55;
 
     let cubies = [], busy = false, showLabels = false, hasScrambled = false, entrySubmittedForSolve = false;
     let rx = -25, ry = 35, drag = false, lx = 0, ly = 0;
     let timerRunning = false, elapsedMs = 0, lastTick = null, rafId = null;
 
     const cubeEl = document.getElementById("cube");
-    const pivotEl = document.getElementById("pivot");
     const stageEl = document.getElementById("stage");
     const timerEl = document.getElementById("timerText");
     const moveStateEl = document.getElementById("moveState");
@@ -176,17 +175,51 @@
     const completeBtn = document.getElementById("completeBtn");
     const lbBody = document.getElementById("lbBody");
 
-    function updateCam() { cubeEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; }
-    function resetView() { rx = -25; ry = 35; updateCam(); }
+    function updateCam() {
+      cubeEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    }
 
-    stageEl.onpointerdown = (e) => { drag = true; lx = e.clientX; ly = e.clientY; stageEl.setPointerCapture(e.pointerId); };
-    stageEl.onpointermove = (e) => {
+    function resetView() {
+      rx = -25;
+      ry = 35;
+      updateCam();
+    }
+
+    stageEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+
+    stageEl.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) {
+        e.preventDefault();
+        if (!canTwistCube()) return;
+        const stickerEl = e.target.closest(".sticker");
+        if (!stickerEl) return;
+        const faceClass = Array.from(stickerEl.classList).find(cls => /^s-[URFDLB]$/.test(cls));
+        if (!faceClass) return;
+        const face = faceClass.slice(2);
+        doMove(e.shiftKey ? face + "'" : face);
+        return;
+      }
+      if (e.button !== 0) return;
+      drag = true;
+      lx = e.clientX;
+      ly = e.clientY;
+      stageEl.setPointerCapture(e.pointerId);
+    });
+
+    stageEl.addEventListener("pointermove", (e) => {
       if (!drag) return;
       ry += (e.clientX - lx) * 0.5;
       rx = Math.max(-85, Math.min(85, rx - (e.clientY - ly) * 0.5));
-      lx = e.clientX; ly = e.clientY; updateCam();
-    };
-    stageEl.onpointerup = stageEl.onpointercancel = () => { drag = false; };
+      lx = e.clientX;
+      ly = e.clientY;
+      updateCam();
+    });
+
+    const endDrag = () => { drag = false; };
+    stageEl.addEventListener("pointerup", endDrag);
+    stageEl.addEventListener("pointercancel", endDrag);
 
     function formatTime(ms) {
       const safe = Math.max(0, Math.round(ms));
@@ -229,7 +262,7 @@
       lastTick = performance.now();
       rafId = requestAnimationFrame(tickTimer);
       refreshControlStates();
-      setStatus("Timer Running — Moves Unlocked", "You can now twist layers to solve all 6 faces.");
+      setStatus("Timer Running — Moves Unlocked", "Twist layers via buttons, keys (U R F D L B), or right-clicking a face.");
     }
 
     function stopTimerImmediate() {
@@ -249,7 +282,7 @@
     function stopTimer() {
       if (!timerRunning) return;
       stopTimerImmediate();
-      setStatus("Timer Paused", `Paused at ${formatTime(elapsedMs)}. Layer moves are locked until Start Timer is pressed.`);
+      setStatus("Timer Paused", `Paused at ${formatTime(elapsedMs)}. Layer moves lock until Start Timer is pressed.`);
     }
 
     function resetTimer() {
@@ -391,8 +424,7 @@
     }
 
     function buildCubies() {
-      cubeEl.querySelectorAll(".cubie").forEach(el => el.remove());
-      pivotEl.innerHTML = "";
+      cubeEl.innerHTML = "";
       cubies = [];
       for (let x = -1; x <= 1; x++) {
         for (let y = -1; y <= 1; y++) {
@@ -409,8 +441,11 @@
               s.className = `sticker s-${f} c-${stickers[f]}`;
               el.appendChild(s);
             }
-            const c = { x, y, z, el, stickers, mat: new DOMMatrix() };
-            applyCubieTransform(c);
+            const c = {
+              x, y, z, el, stickers,
+              rot: { x: 0, y: 0, z: 0 }
+            };
+            renderCubie(c, c.rot);
             cubeEl.appendChild(el);
             cubies.push(c);
           }
@@ -419,9 +454,10 @@
       refreshStickerLabels();
     }
 
-    function applyCubieTransform(c) {
-      const m = new DOMMatrix().translate(c.x * STEP, c.y * STEP, c.z * STEP).multiply(c.mat);
-      c.el.style.transform = m.toString();
+    function renderCubie(c, rot) {
+      c.el.style.transform =
+        `translate3d(${c.x * STEP}px, ${c.y * STEP}px, ${c.z * STEP}px) ` +
+        `rotateX(${rot.x}deg) rotateY(${rot.y}deg) rotateZ(${rot.z}deg)`;
     }
 
     function rotateStickerMap(st, axis, dir) {
@@ -452,54 +488,64 @@
       return specs[f];
     }
 
-    function animateMove(m, speed = 150) {
+    function animateSingleQuarter(axis, match, angle, speed) {
       return new Promise((resolve) => {
-        if (m.endsWith("2")) {
-          const single = m[0];
-          animateMove(single, speed * 0.7).then(() => animateMove(single, speed * 0.7).then(resolve));
-          return;
-        }
-        const { axis, match, angle } = getMoveSpec(m);
         const slice = cubies.filter(match);
-        pivotEl.style.transition = "none";
-        pivotEl.style.transform = "none";
-        slice.forEach(c => pivotEl.appendChild(c.el));
+        const startTime = performance.now();
+        const dir = angle > 0 ? 1 : -1;
 
-        requestAnimationFrame(() => {
-          pivotEl.style.transition = `transform ${speed}ms cubic-bezier(0.22, 1, 0.36, 1)`;
-          const fn = axis === "x" ? "rotateX" : axis === "y" ? "rotateY" : "rotateZ";
-          pivotEl.style.transform = `${fn}(${angle}deg)`;
-        });
-
-        setTimeout(() => {
-          const dir = angle > 0 ? 1 : -1;
-          const rotMat = new DOMMatrix();
-          if (axis === "x") rotMat.rotateSelf(angle, 0, 0);
-          if (axis === "y") rotMat.rotateSelf(0, angle, 0);
-          if (axis === "z") rotMat.rotateSelf(0, 0, angle);
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / speed);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const currentDelta = angle * eased;
 
           slice.forEach(c => {
-            const { x, y, z } = c;
-            if (axis === "x") { c.y = dir === 1 ? -z : z; c.z = dir === 1 ? y : -y; }
-            if (axis === "y") { c.x = dir === 1 ? z : -z; c.z = dir === 1 ? -x : x; }
-            if (axis === "z") { c.x = dir === 1 ? -y : y; c.y = dir === 1 ? x : -x; }
-            c.mat = rotMat.multiply(c.mat);
-            c.stickers = rotateStickerMap(c.stickers, axis, dir);
-            cubeEl.appendChild(c.el);
-            applyCubieTransform(c);
+            const tempRot = { ...c.rot };
+            tempRot[axis] = (tempRot[axis] + currentDelta) % 360;
+            renderCubie(c, tempRot);
           });
 
-          pivotEl.style.transition = "none";
-          pivotEl.style.transform = "none";
-          resolve();
-        }, speed + 12);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            slice.forEach(c => {
+              const { x, y, z } = c;
+              if (axis === "x") {
+                c.y = Math.round(dir === 1 ? -z : z);
+                c.z = Math.round(dir === 1 ? y : -y);
+              } else if (axis === "y") {
+                c.x = Math.round(dir === 1 ? z : -z);
+                c.z = Math.round(dir === 1 ? -x : x);
+              } else if (axis === "z") {
+                c.x = Math.round(dir === 1 ? -y : y);
+                c.y = Math.round(dir === 1 ? x : -x);
+              }
+              c.rot[axis] = (((c.rot[axis] + angle) % 360) + 360) % 360;
+              c.stickers = rotateStickerMap(c.stickers, axis, dir);
+              renderCubie(c, c.rot);
+            });
+            resolve();
+          }
+        }
+
+        requestAnimationFrame(step);
       });
+    }
+
+    async function animateMove(m, speed = 150) {
+      const { axis, match, angle } = getMoveSpec(m);
+      if (m.endsWith("2")) {
+        await animateSingleQuarter(axis, match, angle, speed * 0.65);
+        await animateSingleQuarter(axis, match, angle, speed * 0.65);
+      } else {
+        await animateSingleQuarter(axis, match, angle, speed);
+      }
     }
 
     async function doMove(m) {
       if (!canTwistCube()) return;
       setBusyLock(true);
-      await animateMove(m, 140);
+      await animateMove(m, 145);
       setBusyLock(false);
 
       if (isCubeSolved()) {
